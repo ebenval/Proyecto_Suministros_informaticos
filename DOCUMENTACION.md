@@ -366,8 +366,9 @@ Esto crea automáticamente:
 - 6 usuarios (1 admin, 2 vendedores, 3 clientes)
 - 4 proveedores
 - 10 productos con stock variado
-- Ventas históricas de los últimos 12 meses
-- Compras a proveedores de los últimos 6 meses
+- Ventas históricas (completadas) de los últimos 12 meses, incluido el actual: la misma ventana que la gráfica de reportes
+- Compras a proveedores (recibidas) de los últimos 6 meses, incluido el actual
+- Nunca genera fechas futuras. Es idempotente: si se vuelve a ejecutar, no duplica datos y vuelve a asignar su rol a cada usuario demo
 
 Para limpiar y recrear los datos:
 ```powershell

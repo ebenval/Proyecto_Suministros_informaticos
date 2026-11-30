@@ -390,3 +390,47 @@ class TestA06PoblarBdConservaRoles(TestCase):
         conteo = (User.objects.count(), Producto.objects.count(), UserRole.objects.count())
         poblar()
         self.assertEqual((User.objects.count(), Producto.objects.count(), UserRole.objects.count()), conteo)
+
+
+class TestB12VentanaDeDatosSembrados(TestCase):
+    """B-12: se sembraban los 12 meses ANTERIORES y la gráfica muestra los
+    últimos 12 INCLUYENDO el actual: un mes quedaba fuera y el actual vacío."""
+
+    @staticmethod
+    def ultimos_meses(n):
+        import datetime
+        hoy = datetime.date.today()
+        meses = []
+        for i in range(n - 1, -1, -1):
+            mes, anio = hoy.month - i, hoy.year
+            while mes <= 0:
+                mes, anio = mes + 12, anio - 1
+            meses.append((anio, mes))
+        return meses
+
+    def setUp(self):
+        poblar()
+
+    def test_ventas_cubren_los_12_meses_de_la_grafica(self):
+        meses = {(f.year, f.month) for f in Venta.objects.values_list('fecha_venta', flat=True)}
+        self.assertEqual(meses, set(self.ultimos_meses(12)))
+
+    def test_compras_dentro_de_la_ventana_e_incluyen_el_mes_actual(self):
+        from core.models import CompraProveedor
+        meses = {(f.year, f.month) for f in CompraProveedor.objects.values_list('fecha_compra', flat=True)}
+        self.assertEqual(meses, set(self.ultimos_meses(6)))
+
+    def test_sin_fechas_futuras(self):
+        from django.utils import timezone
+        from core.models import CompraProveedor
+        ahora = timezone.now()
+        self.assertFalse(Venta.objects.filter(fecha_venta__gt=ahora).exists())
+        self.assertFalse(CompraProveedor.objects.filter(fecha_compra__gt=ahora).exists())
+
+    def test_la_grafica_no_tiene_meses_vacios(self):
+        import json
+        self.client.force_login(User.objects.get(username='admin'))
+        response = self.client.get(reverse('reportes'))
+        ventas = json.loads(response.context['grafica_ventas'])
+        self.assertEqual(len(ventas), 12)
+        self.assertTrue(all(v > 0 for v in ventas), ventas)

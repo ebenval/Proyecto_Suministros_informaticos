@@ -446,6 +446,12 @@ class Command(BaseCommand):
 
         return productos
 
+    @staticmethod
+    def _dia_aleatorio(anio, mes, hoy):
+        """Día del mes al azar (1-28); en el mes actual, nunca posterior a hoy."""
+        ultimo = hoy.day if (anio, mes) == (hoy.year, hoy.month) else 28
+        return random.randint(1, min(28, ultimo))
+
     def _crear_ventas(self, usuarios, productos):
         """
         Crea ventas de los últimos 12 meses para que la gráfica tenga datos.
@@ -468,11 +474,12 @@ class Command(BaseCommand):
         ventas_creadas = []
         contador = 1
 
-        # Creamos ventas distribuidas en los últimos 12 meses
+        # Creamos ventas distribuidas en los últimos 12 meses, INCLUIDO el
+        # actual: es la misma ventana que muestra la gráfica de reportes (B-12).
         # Cada mes tendrá entre 2 y 5 ventas para que la gráfica sea variada
-        hoy = datetime.date.today()
+        hoy = timezone.localdate()
 
-        for meses_atras in range(12, 0, -1):
+        for meses_atras in range(11, -1, -1):
             # Calculamos el primer día del mes correspondiente
             mes = hoy.month - meses_atras
             anio = hoy.year
@@ -506,7 +513,7 @@ class Command(BaseCommand):
                     # update() modifica directamente en BD sin pasar por save()
                     # lo que evita que auto_now_add lo sobreescriba
                     fecha_venta = timezone.make_aware(
-                        datetime.datetime(anio, mes, random.randint(1, 28))
+                        datetime.datetime(anio, mes, self._dia_aleatorio(anio, mes, hoy))
                     )
                     Venta.objects.filter(pk=venta.pk).update(fecha_venta=fecha_venta)
                     ventas_creadas.append(venta)
@@ -522,9 +529,10 @@ class Command(BaseCommand):
 
         compras_creadas = []
         contador = 1
-        hoy = datetime.date.today()
+        hoy = timezone.localdate()
 
-        for meses_atras in range(6, 0, -1):
+        # Últimos 6 meses incluido el actual (misma lógica que las ventas, B-12)
+        for meses_atras in range(5, -1, -1):
             mes = hoy.month - meses_atras
             anio = hoy.year
             while mes <= 0:
@@ -552,7 +560,7 @@ class Command(BaseCommand):
 
                 if creada:
                     fecha_compra = timezone.make_aware(
-                        datetime.datetime(anio, mes, random.randint(1, 28))
+                        datetime.datetime(anio, mes, self._dia_aleatorio(anio, mes, hoy))
                     )
                     CompraProveedor.objects.filter(pk=compra.pk).update(
                         fecha_compra=fecha_compra

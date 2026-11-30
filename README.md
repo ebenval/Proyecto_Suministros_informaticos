@@ -132,7 +132,7 @@ Debe terminar con `OK` en todas las líneas.
 python manage.py poblar_bd
 ```
 
-Crea 6 usuarios, 4 proveedores, 10 productos y ventas históricas de 12 meses. Para limpiar y recrear desde cero:
+Crea 6 usuarios, 4 proveedores, 10 productos, ventas históricas de los últimos 12 meses (incluido el actual, como la gráfica de reportes) y compras de los últimos 6. Para limpiar y recrear desde cero:
 
 ```powershell
 python manage.py poblar_bd --limpiar
