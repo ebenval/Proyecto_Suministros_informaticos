@@ -96,6 +96,19 @@ class Proveedor(TimeStampedModel):
         ordering = ['nombre_empresa']
 
 
+class ProductoQuerySet(models.QuerySet):
+    def bajo_stock(self):
+        """
+        Productos activos con stock al 90 % del mínimo o menos (M-04).
+        Mismo criterio que Producto.alertar_stock_bajo(); se compara
+        stock × 10 <= mínimo × 9 para hacerlo con enteros, sin decimales.
+        """
+        return self.filter(activo=True).alias(
+            stock_x10=models.F('stock_actual') * 10,
+            minimo_x9=models.F('stock_minimo') * 9,
+        ).filter(stock_x10__lte=models.F('minimo_x9'))
+
+
 class Producto(TimeStampedModel):
     """
     Modelo para gestionar productos.
@@ -128,14 +141,16 @@ class Producto(TimeStampedModel):
     
     imagen = models.ImageField(upload_to='productos/', blank=True, null=True)
     activo = models.BooleanField(default=True)
+
+    objects = ProductoQuerySet.as_manager()
     
     def __str__(self):
         return f"{self.nombre} ({self.numero_referencia})"
     
     def alertar_stock_bajo(self):
-        """Devuelve True si el stock está al 90% o menos del stock mínimo."""
-        umbral = self.stock_minimo * 0.9
-        return self.stock_actual <= umbral
+        """Devuelve True si el stock está al 90% o menos del stock mínimo.
+        Mismo criterio que Producto.objects.bajo_stock() (M-04)."""
+        return self.stock_actual * 10 <= self.stock_minimo * 9
     
     def margen_beneficio(self):
         """Calcula el margen de beneficio en porcentaje."""

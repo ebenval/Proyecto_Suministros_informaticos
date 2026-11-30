@@ -944,3 +944,50 @@ class TestM03FichaProveedorMuestraFacturacion(TestCase):
         response = self.client.get(reverse('detalle_proveedor', args=[proveedor.pk]))
         self.assertEqual(response.context['facturacion_total'], Decimal('287.38'))
         self.assertContains(response, f'{number_format(Decimal("287.38"), 2)} €')
+
+
+class TestM04CriterioUnicoDeStockBajo(TestCase):
+    """M-04: dashboard, catálogo y reportes usaban `stock <= 10`; las tarjetas,
+    el 90 % del mínimo. Ahora todo usa Producto.objects.bajo_stock()."""
+
+    def setUp(self):
+        proveedor = crear_proveedor()
+        casos = {  # referencia: (stock_actual, stock_minimo, activo)
+            'BAJO-30-100': (30, 100, True),   # antes: alerta sí, filtro no
+            'OK-8-2': (8, 2, True),           # antes: alerta no, filtro sí
+            'BAJO-9-10': (9, 10, True),       # justo en el 90 %
+            'OK-10-10': (10, 10, True),
+            'INACTIVO-0-10': (0, 10, False),  # los inactivos no cuentan
+        }
+        for ref, (stock, minimo, activo) in casos.items():
+            p = crear_producto(proveedor, referencia=ref, stock_actual=stock, stock_minimo=minimo)
+            if not activo:
+                Producto.objects.filter(pk=p.pk).update(activo=False)
+        self.esperado = {'BAJO-30-100', 'BAJO-9-10'}
+
+    @staticmethod
+    def refs(productos):
+        return {p.numero_referencia for p in productos}
+
+    def test_queryset_coincide_con_la_alerta_de_las_tarjetas(self):
+        self.assertEqual(self.refs(Producto.objects.bajo_stock()), self.esperado)
+        for p in Producto.objects.filter(activo=True):
+            with self.subTest(ref=p.numero_referencia):
+                self.assertEqual(p.numero_referencia in self.esperado, p.alertar_stock_bajo())
+
+    def test_dashboards_cuentan_lo_mismo(self):
+        for rol in ('admin', 'vendedor'):
+            with self.subTest(rol=rol):
+                self.client.force_login(crear_usuario(f'm04_{rol}', rol))
+                response = self.client.get(reverse('dashboard'))
+                self.assertEqual(response.context['productos_bajo_stock'], 2)
+
+    def test_filtro_del_catalogo(self):
+        self.client.force_login(crear_usuario('m04_cli', 'cliente'))
+        response = self.client.get(reverse('lista_productos'), {'bajo_stock': 'on'})
+        self.assertEqual(self.refs(response.context['productos']), self.esperado)
+
+    def test_tabla_de_reportes(self):
+        self.client.force_login(crear_usuario('m04_admin', 'admin'))
+        response = self.client.get(reverse('reportes'))
+        self.assertEqual(self.refs(response.context['productos_bajo_stock']), self.esperado)

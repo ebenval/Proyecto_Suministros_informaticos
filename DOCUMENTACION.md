@@ -155,7 +155,8 @@ Método destacado: `facturacion_total()` — suma `total_con_iva()` de las compr
 | imagen | ImageField | Foto del producto |
 
 Métodos destacados:
-- `alertar_stock_bajo()` → `True` si `stock_actual <= stock_minimo * 0.9`
+- `alertar_stock_bajo()` → `True` si `stock_actual <= stock_minimo * 0.9` (se calcula como `stock_actual * 10 <= stock_minimo * 9` para usar solo enteros)
+- `Producto.objects.bajo_stock()` → productos **activos** con ese mismo criterio, filtrado en la BD
 - `margen_beneficio()` → `((precio_venta - precio_compra) / precio_compra) * 100`
 
 #### Venta
@@ -242,12 +243,14 @@ def lista_proveedores(request):
 ### 7. Alertas de Stock
 
 ```python
-def alertar_stock_bajo(self):
-    umbral = self.stock_minimo * 0.9
-    return self.stock_actual <= umbral
+# Un único criterio en toda la aplicación: stock <= 90 % del mínimo
+def alertar_stock_bajo(self):                      # una instancia
+    return self.stock_actual * 10 <= self.stock_minimo * 9
+
+Producto.objects.bajo_stock()                      # consulta (solo activos)
 ```
 
-Cuando el stock cae al 90% del mínimo definido, el producto se marca visualmente en el catálogo y aparece en la sección de alertas del panel de reportes.
+Cuando el stock cae al 90% del mínimo definido, el producto se marca visualmente en el catálogo (tarjeta), cuenta en el indicador *Productos con Stock Bajo* del dashboard (admin y vendedor), aparece con el filtro *Stock Bajo* del catálogo y en la tabla de alertas de reportes. Ejemplos: stock 30 con mínimo 100 → alerta; stock 8 con mínimo 2 → sin alerta; stock 9 con mínimo 10 → alerta.
 
 ---
 
@@ -279,9 +282,8 @@ Cuando el stock cae al 90% del mínimo definido, el producto se marca visualment
 
 ### Alerta de stock (corregida)
 ```python
-# Avisa cuando el stock cae por debajo del 90% del mínimo definido
-umbral = self.stock_minimo * 0.9
-return self.stock_actual <= umbral
+# Avisa cuando el stock cae al 90% del mínimo definido o por debajo
+return self.stock_actual * 10 <= self.stock_minimo * 9
 ```
 
 ### Margen de beneficio

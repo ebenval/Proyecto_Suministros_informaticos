@@ -93,7 +93,7 @@ def dashboard(request):
         context.update({
             'total_productos': Producto.objects.count(),
             'total_proveedores': Proveedor.objects.count(),
-            'productos_bajo_stock': Producto.objects.filter(stock_actual__lte=10).count(),
+            'productos_bajo_stock': Producto.objects.bajo_stock().count(),
             'ventas_totales': Venta.objects.aggregate(Sum('cantidad'))['cantidad__sum'] or 0,
             'compras_totales': CompraProveedor.objects.filter(estado='recibida').aggregate(Sum('cantidad'))['cantidad__sum'] or 0,
         })
@@ -101,7 +101,7 @@ def dashboard(request):
         context.update({
             'total_productos': Producto.objects.filter(activo=True).count(),
             'total_proveedores': Proveedor.objects.filter(activo=True).count(),
-            'productos_bajo_stock': Producto.objects.filter(activo=True, stock_actual__lte=10).count(),
+            'productos_bajo_stock': Producto.objects.bajo_stock().count(),
             'ventas_pendientes': Venta.objects.filter(estado='pendiente').count(),
             'ultimas_ventas': Venta.objects.select_related('producto', 'cliente')[:5],
         })
@@ -134,7 +134,7 @@ def lista_productos(request):
     
     mostrar_bajo_stock = request.GET.get('bajo_stock', False)
     if mostrar_bajo_stock:
-        productos = productos.filter(stock_actual__lte=10)
+        productos = productos.bajo_stock()  # M-04: 90 % del mínimo
     
     context = {
         'productos': productos,
@@ -335,7 +335,7 @@ def reportes(request):
         vendidas=Count('venta')
     ).filter(vendidas__gt=0).order_by('-vendidas')[:10]
     
-    productos_bajo_stock = Producto.objects.filter(stock_actual__lte=10)
+    productos_bajo_stock = Producto.objects.bajo_stock().select_related('proveedor')
 
     # --- NUEVO: datos para la gráfica de evolución mensual ---
     etiquetas, datos_ventas, datos_compras = _obtener_datos_evolucion_mensual()
