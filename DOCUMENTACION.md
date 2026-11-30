@@ -170,7 +170,7 @@ Métodos destacados:
 | precio_unitario | DecimalField | Precio en el momento de la venta |
 | descuento_aplicado | DecimalField | % descuento |
 | iva_aplicado | DecimalField (0–100) | IVA del producto **en el momento de la venta**. Se guarda al comprar, así que cambiar después el IVA del producto o del proveedor no altera las ventas ya hechas |
-| estado | CharField | pendiente / completada / cancelada |
+| estado | CharField | pendiente / completada / cancelada (ver *Ciclo de vida de una venta*) |
 
 Métodos de cálculo: `total_bruto()`, `total_descuento()`, `total_neto()`, `importe_iva()`, `total_con_iva()`
 
@@ -231,6 +231,11 @@ def lista_proveedores(request):
   2. Selecciona cantidad. Al enviar, el formulario rechaza cantidades mayores que el stock ("Stock insuficiente: solo quedan N unidades") y productos inactivos
   3. Dentro de una transacción, el sistema descuenta el stock con un `UPDATE` condicionado (`stock_actual >= cantidad`) y crea la venta en estado `pendiente` con el precio del catálogo. Si otro cliente agotó el stock entre la validación y el guardado, no se crea la venta y se muestra el mismo error
 - Historial de ventas filtrable por estado; el número de venta enlaza a su **detalle** (desglose de bruto, descuento, neto, IVA y total)
+- **Ciclo de vida de una venta**: toda compra nace `pendiente`. Desde el detalle de una venta pendiente, admin y vendedor ven dos botones:
+  - **Marcar como completada** → `completada`: a partir de ese momento cuenta en el dashboard, en la gráfica mensual (en el mes de `fecha_venta`, es decir, el de la compra) y en los reportes.
+  - **Cancelar venta** → `cancelada`: devuelve al stock las unidades de la venta.
+  - Son las dos únicas transiciones; una venta completada o cancelada ya no se puede cambiar. La acción va siempre por `POST` con token CSRF a `/ventas/<pk>/estado/` (un `GET` responde 405). Un cliente que fuerce la petición recibe el aviso de falta de permisos.
+  - El cambio de estado y la devolución de stock van en la misma transacción, y el `UPDATE` solo afecta a ventas que siguen pendientes: si llegan dos peticiones seguidas (doble clic, dos pestañas), solo la primera cambia la venta y devuelve el stock; la segunda muestra *"ya no está pendiente"*.
 - Admin y vendedor ven todas las ventas; cliente solo las suyas
 
 ### 6. Reportes y Gráficas
@@ -269,6 +274,7 @@ Cuando el stock cae al 90% del mínimo definido, el producto se marca visualment
 | Crear proveedor | ✅ | ❌ | ❌ |
 | Ver reportes y gráficas | ✅ | ❌ | ❌ |
 | Ver todas las ventas | ✅ | ❌ | ✅ |
+| Completar / cancelar una venta pendiente | ✅ | ❌ | ✅ |
 | Ver sus propias compras | ✅ | ✅ | N/A |
 | Ver detalle de una venta | ✅ (todas) | ✅ (solo las suyas; ajenas → 404) | ✅ (todas) |
 | Panel administrativo Django | ✅ | ❌ | ❌ |

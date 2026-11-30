@@ -153,6 +153,15 @@ main a:hover {
     background: #229954;
 }
 
+.btn-danger {
+    background: #c0392b;
+    color: white;
+}
+
+.btn-danger:hover {
+    background: #a93226;
+}
+
 .btn-warning {
     background: #f39c12;
     color: white;

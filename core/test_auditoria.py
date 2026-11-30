@@ -1121,3 +1121,170 @@ class TestB01MigracionConservaLosTotales(TestCase):
         venta.refresh_from_db()
         self.assertEqual(venta.iva_aplicado, Decimal('10'))
         self.assertEqual(venta.total_con_iva(), total_con_la_formula_antigua)
+
+
+# ===========================================================================
+# PR-7 — Estados de venta (A-05, decisión 1)
+# ===========================================================================
+
+import json
+import re
+
+from django.test import Client
+
+
+class _EstadosVentaMixin(_CompraMixin):
+    """Venta pendiente de 2 uds comprada por 'comprador' (stock 5 → 3)."""
+
+    def setUp(self):
+        super().setUp()
+        crear_usuario('est_admin', 'admin', self.PASSWORD)
+        crear_usuario('est_vendedor', 'vendedor', self.PASSWORD)
+        self.comprar(2)
+        self.client.logout()
+        self.venta = Venta.objects.get()
+        self.detalle = reverse('detalle_venta', args=[self.venta.pk])
+        self.accion = reverse('cambiar_estado_venta', args=[self.venta.pk])
+
+    def como(self, usuario):
+        self.client.logout()
+        self.client.login(username=usuario, password=self.PASSWORD)
+
+    def cambiar(self, estado, usuario='est_vendedor'):
+        self.como(usuario)
+        return self.client.post(self.accion, {'estado': estado}, follow=True)
+
+    def estado(self):
+        return Venta.objects.get(pk=self.venta.pk).estado
+
+    def mensajes_html(self, response):
+        bloque = re.search(r'<div class="mensajes-flash".*?</div>\s*</div>', response.content.decode(), re.S)
+        return bloque.group(0) if bloque else ''
+
+
+class TestA05BotonesDeEstado(_EstadosVentaMixin, TestCase):
+    """Botones visibles solo para admin/vendedor y solo en ventas pendientes."""
+
+    def formulario(self, estado):
+        return (f'<form method="post" action="{self.accion}">'
+                f'<input type="hidden" name="estado" value="{estado}">')
+
+    def assertBotones(self, response, visibles):
+        html = re.sub(r'\s+', ' ', response.content.decode())
+        html = re.sub(r'<input type="hidden" name="csrfmiddlewaretoken" value="[^"]+">\s*', '', html)
+        html = html.replace('> <', '><')
+        for estado, texto in (('completada', 'Marcar como completada'), ('cancelada', 'Cancelar venta')):
+            with self.subTest(estado=estado):
+                self.assertEqual(self.formulario(estado) in html, visibles)
+                self.assertEqual(texto in html, visibles)
+
+    def test_admin_y_vendedor_ven_los_botones_en_una_pendiente(self):
+        for usuario in ('est_admin', 'est_vendedor'):
+            with self.subTest(usuario=usuario):
+                self.como(usuario)
+                response = self.client.get(self.detalle)
+                self.assertBotones(response, True)
+                self.assertContains(response, 'name="csrfmiddlewaretoken"', count=2)
+
+    def test_el_cliente_no_ve_los_botones(self):
+        self.como('comprador')
+        self.assertBotones(self.client.get(self.detalle), False)
+
+    def test_sin_botones_si_ya_no_esta_pendiente(self):
+        for estado in ('completada', 'cancelada'):
+            with self.subTest(estado=estado):
+                Venta.objects.filter(pk=self.venta.pk).update(estado=estado)
+                self.como('est_admin')
+                self.assertBotones(self.client.get(self.detalle), False)
+
+
+class TestA05CambiarEstado(_EstadosVentaMixin, TestCase):
+    """Transiciones pendiente→completada y pendiente→cancelada (decisión 1)."""
+
+    def test_completar(self):
+        response = self.cambiar('completada')
+        self.assertEqual(response.redirect_chain, [(self.detalle, 302)])
+        self.assertEqual(self.estado(), 'completada')
+        self.assertEqual(self.stock(), 3)
+        self.assertIn('marcada como completada', self.mensajes_html(response))
+        self.assertContains(response, '>Completada<')
+
+    def test_cancelar_devuelve_el_stock(self):
+        response = self.cambiar('cancelada', usuario='est_admin')
+        self.assertEqual(self.estado(), 'cancelada')
+        self.assertEqual(self.stock(), 5)
+        self.assertIn('cancelada', self.mensajes_html(response))
+        self.assertIn('2 unidades devueltas al stock', self.mensajes_html(response))
+        self.assertContains(response, '>Cancelada<')
+
+    def test_cancelar_dos_veces_no_devuelve_el_stock_dos_veces(self):
+        self.cambiar('cancelada')
+        response = self.cambiar('cancelada')
+        self.assertEqual(self.stock(), 5)
+        self.assertIn('ya no está pendiente', self.mensajes_html(response))
+
+    def test_no_se_puede_cancelar_una_completada(self):
+        self.cambiar('completada')
+        response = self.cambiar('cancelada')
+        self.assertEqual(self.estado(), 'completada')
+        self.assertEqual(self.stock(), 3)
+        self.assertIn('ya no está pendiente', self.mensajes_html(response))
+
+    def test_estado_no_permitido(self):
+        for estado in ('pendiente', 'enviada', ''):
+            with self.subTest(estado=estado):
+                response = self.cambiar(estado)
+                self.assertEqual(self.estado(), 'pendiente')
+                self.assertIn('Estado no válido', self.mensajes_html(response))
+
+    def test_get_no_cambia_nada(self):
+        self.como('est_admin')
+        response = self.client.get(self.accion, {'estado': 'cancelada'})
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual((self.estado(), self.stock()), ('pendiente', 3))
+
+    def test_cliente_que_fuerza_el_post_recibe_el_aviso_de_permisos(self):
+        response = self.cambiar('cancelada', usuario='comprador')
+        self.assertEqual(response.redirect_chain, [(reverse('dashboard'), 302)])
+        self.assertIn(MENSAJE_SIN_PERMISO, self.mensajes_html(response))
+        self.assertEqual((self.estado(), self.stock()), ('pendiente', 3))
+
+    def test_sin_token_csrf_se_rechaza(self):
+        cliente = Client(enforce_csrf_checks=True)
+        cliente.login(username='est_admin', password=self.PASSWORD)
+        response = cliente.post(self.accion, {'estado': 'cancelada'})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual((self.estado(), self.stock()), ('pendiente', 3))
+
+    def test_venta_inexistente(self):
+        self.como('est_admin')
+        response = self.client.post(reverse('cambiar_estado_venta', args=[9999]), {'estado': 'cancelada'})
+        self.assertEqual(response.status_code, 404)
+
+    def test_cancelacion_atomica(self):
+        """Si falla la devolución del stock, la venta sigue pendiente."""
+        self.como('est_admin')
+        with mock.patch('core.views._devolver_stock', side_effect=RuntimeError('fallo simulado')):
+            with self.assertRaises(RuntimeError):
+                self.client.post(self.accion, {'estado': 'cancelada'})
+        self.assertEqual((self.estado(), self.stock()), ('pendiente', 3))
+
+
+class TestA05GraficaDeReportes(_EstadosVentaMixin, TestCase):
+    """Una venta completada aparece en la gráfica del mes actual (HTML de reportes)."""
+
+    def datos_grafica(self):
+        self.como('est_admin')
+        html = self.client.get(reverse('reportes')).content.decode()
+        return json.loads(re.search(r"const datosVentas = JSON\.parse\('(\[.*?\])'\);", html).group(1))
+
+    def test_pendiente_no_cuenta_y_completada_si(self):
+        self.assertEqual(self.datos_grafica()[-1], 0)
+        self.cambiar('completada')
+        datos = self.datos_grafica()
+        self.assertEqual(len(datos), 12)
+        self.assertEqual(datos[-1], 2)
+
+    def test_cancelada_no_cuenta(self):
+        self.cambiar('cancelada')
+        self.assertEqual(self.datos_grafica()[-1], 0)

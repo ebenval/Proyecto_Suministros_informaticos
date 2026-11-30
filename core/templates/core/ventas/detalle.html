@@ -16,9 +16,26 @@
         <h2 style="margin-bottom:0.5rem;">Venta {{ venta.numero_venta }}</h2>
         <p style="color:#7f8c8d; margin-bottom:1rem;">Fecha: <strong>{{ venta.fecha_venta|date:"d/m/Y H:i" }}</strong></p>
 
-        <span class="estado" style="background:{% if venta.estado == 'completada' %}#d4edda{% elif venta.estado == 'pendiente' %}#fff3cd{% else %}#f8d7da{% endif %}; padding:0.3rem 0.6rem; border-radius:4px; font-size:0.9rem;">
-            {{ venta.get_estado_display }}
-        </span>
+        <span class="estado" style="background:{% if venta.estado == 'completada' %}#d4edda{% elif venta.estado == 'pendiente' %}#fff3cd{% else %}#f8d7da{% endif %}; padding:0.3rem 0.6rem; border-radius:4px; font-size:0.9rem;">{{ venta.get_estado_display }}</span>
+
+        {# A-05: solo admin y vendedor, solo en ventas pendientes, siempre por POST con CSRF #}
+        {% if puede_cambiar_estado %}
+            <div style="display:flex; gap:0.75rem; margin-top:1rem;">
+                <form method="post" action="{% url 'cambiar_estado_venta' venta.pk %}">
+                    <input type="hidden" name="estado" value="completada">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-success">Marcar como completada</button>
+                </form>
+                <form method="post" action="{% url 'cambiar_estado_venta' venta.pk %}">
+                    <input type="hidden" name="estado" value="cancelada">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Cancelar venta</button>
+                </form>
+            </div>
+            <p style="color:#7f8c8d; font-size:0.85rem; margin-top:0.5rem;">
+                Cancelar devuelve las {{ venta.cantidad }} unidades al stock. Ninguna de las dos acciones se puede deshacer.
+            </p>
+        {% endif %}
 
         <hr style="margin:1.5rem 0; border:none; border-top:1px solid #ecf0f1;">
 

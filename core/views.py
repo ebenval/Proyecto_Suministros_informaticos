@@ -7,7 +7,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_POST
 from django.db import transaction
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum, Q
 from django.http import JsonResponse
@@ -283,7 +283,7 @@ def _obtener_datos_evolucion_mensual():
     Usamos una función auxiliar (_) para mantener la vista reportes() limpia
     y poder reutilizar esta lógica si la necesitamos en otro sitio.
     """
-    hoy = datetime.date.today()
+    hoy = timezone.localdate()  # misma zona que los filtros __year/__month
     etiquetas = []   # Nombres de los meses para el eje X: ["Jun 2024", "Jul 2024"...]
     datos_ventas = []    # Unidades vendidas por mes
     datos_compras = []   # Unidades compradas por mes
@@ -451,5 +451,65 @@ def detalle_venta(request, pk):
     else:
         venta = get_object_or_404(Venta, pk=pk)
  
-    context = {'venta': venta}
+    context = {
+        'venta': venta,
+        # A-05: botones de completar/cancelar (solo admin/vendedor y solo pendientes)
+        'puede_cambiar_estado': (
+            venta.estado == 'pendiente'
+            and request.user.role.role in ('admin', 'vendedor')
+        ),
+    }
     return render(request, 'core/ventas/detalle.html', context)
+
+
+# A-05 (decisión 1): transiciones permitidas desde 'pendiente'.
+TRANSICIONES_VENTA = {
+    'completada': 'Venta {numero} marcada como completada.',
+    'cancelada': 'Venta {numero} cancelada: {cantidad} unidades devueltas al stock.',
+}
+
+
+def _devolver_stock(venta):
+    """Suma al producto las unidades de una venta cancelada (en la BD, con F())."""
+    Producto.objects.filter(pk=venta.producto_id).update(
+        stock_actual=F('stock_actual') + venta.cantidad
+    )
+
+
+@login_required(login_url='login')
+@requiere_rol('admin', 'vendedor')
+@require_POST
+def cambiar_estado_venta(request, pk):
+    """
+    Admin y vendedor pasan una venta pendiente a 'completada' o 'cancelada'
+    (A-05). Solo por POST (con CSRF). Cancelar devuelve el stock.
+
+    El UPDATE está condicionado a estado='pendiente' y va en la misma
+    transacción que la devolución de stock: si llegan dos peticiones
+    seguidas (doble clic, dos pestañas), solo la primera cambia la fila y
+    devuelve el stock; la segunda no hace nada. Si la devolución falla, el
+    cambio de estado se deshace.
+    """
+    venta = get_object_or_404(Venta, pk=pk)
+    nuevo_estado = request.POST.get('estado', '')
+
+    if nuevo_estado not in TRANSICIONES_VENTA:
+        messages.error(request, 'Estado no válido. Solo se puede completar o cancelar una venta pendiente.')
+        return redirect('detalle_venta', pk=venta.pk)
+
+    with transaction.atomic():
+        cambiadas = Venta.objects.filter(pk=venta.pk, estado='pendiente').update(estado=nuevo_estado)
+        if cambiadas and nuevo_estado == 'cancelada':
+            _devolver_stock(venta)
+
+    if cambiadas:
+        messages.success(request, TRANSICIONES_VENTA[nuevo_estado].format(
+            numero=venta.numero_venta, cantidad=venta.cantidad))
+    else:
+        venta.refresh_from_db(fields=['estado'])
+        messages.warning(
+            request,
+            f'La venta {venta.numero_venta} ya no está pendiente '
+            f'(estado actual: {venta.get_estado_display().lower()}); no se ha modificado.'
+        )
+    return redirect('detalle_venta', pk=venta.pk)
