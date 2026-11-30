@@ -224,6 +224,7 @@ def detalle_proveedor(request, pk):
     context = {
         'proveedor': proveedor,
         'productos': productos,
+        'facturacion_total': proveedor.facturacion_total(),  # M-03
     }
     return render(request, 'core/proveedores/detalle.html', context)
 

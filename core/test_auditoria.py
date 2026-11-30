@@ -930,3 +930,17 @@ class TestM02FacturacionTotal(TestCase):
 
     def test_sin_compras_es_cero(self):
         self.assertEqual(self.proveedor.facturacion_total(), Decimal('0.00'))
+
+
+class TestM03FichaProveedorMuestraFacturacion(TestCase):
+    """M-03: la plantilla usaba facturacion_total pero la vista no la pasaba (se veía " €")."""
+
+    def test_la_ficha_muestra_el_importe(self):
+        proveedor = crear_proveedor()  # dto. 5 %, IVA 21 %
+        producto = crear_producto(proveedor)
+        CompraProveedor.objects.create(numero_factura='F1', proveedor=proveedor, producto=producto,
+                                       cantidad=5, precio_unitario=Decimal('50.00'), estado='recibida')
+        self.client.force_login(crear_usuario('m03_admin', 'admin'))
+        response = self.client.get(reverse('detalle_proveedor', args=[proveedor.pk]))
+        self.assertEqual(response.context['facturacion_total'], Decimal('287.38'))
+        self.assertContains(response, f'{number_format(Decimal("287.38"), 2)} €')
