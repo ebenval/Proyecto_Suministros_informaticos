@@ -388,9 +388,11 @@ python manage.py runserver
 
 | Usuario | Contraseña | Rol |
 |---------|-----------|-----|
-| admin | admin123 | Administrador |
-| vendedor1 | vendedor123 | Vendedor |
-| cliente1 | cliente123 | Cliente |
+| admin | Teclado-Rojo-2026 | Administrador |
+| vendedor1, vendedor2 | Monitor-Azul-2026 | Vendedor |
+| cliente1, cliente2, cliente3 | Raton-Verde-2026 | Cliente |
+
+> ⚠️ **Solo para desarrollo local.** Estas contraseñas son públicas (están en este documento y en `core/management/commands/poblar_bd.py`). No uses `poblar_bd` en producción: allí crea el superusuario con `python manage.py createsuperuser` y una contraseña propia. Cada ejecución de `poblar_bd` restablece la contraseña y el rol de las cuentas demo (también de `admin`, que `--limpiar` conserva). Todas cumplen la política de contraseñas (`AUTH_PASSWORD_VALIDATORS`).
 
 ### Ejecutar tests
 ```powershell

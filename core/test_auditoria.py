@@ -434,3 +434,34 @@ class TestB12VentanaDeDatosSembrados(TestCase):
         ventas = json.loads(response.context['grafica_ventas'])
         self.assertEqual(len(ventas), 12)
         self.assertTrue(all(v > 0 for v in ventas), ventas)
+
+
+class TestS05ContrasenasDemoCumplenPolitica(TestCase):
+    """S-05: admin123 y compañía no pasaban AUTH_PASSWORD_VALIDATORS."""
+
+    ANTIGUAS = ('admin123', 'vendedor123', 'cliente123')
+    DEMO = ('admin', 'vendedor1', 'vendedor2', 'cliente1', 'cliente2', 'cliente3')
+
+    def test_contrasenas_demo_validas_y_utilizables(self):
+        from django.contrib.auth.password_validation import validate_password
+        from core.management.commands.poblar_bd import CONTRASENAS_DEMO
+        poblar()
+        for username in self.DEMO:
+            with self.subTest(username=username):
+                user = User.objects.get(username=username)
+                password = CONTRASENAS_DEMO[user.role.role]
+                validate_password(password, user)  # lanza ValidationError si no cumple
+                self.assertTrue(self.client.login(username=username, password=password))
+
+    def test_admin_existente_deja_de_aceptar_admin123(self):
+        User.objects.create_superuser('admin', 'admin@ejemplo.com', 'admin123')
+        poblar()
+        self.assertFalse(self.client.login(username='admin', password='admin123'))
+
+    def test_contrasenas_antiguas_no_aparecen_en_codigo_ni_docs(self):
+        raiz = settings.BASE_DIR
+        for fichero in ('core/management/commands/poblar_bd.py', 'README.md', 'DOCUMENTACION.md'):
+            texto = (raiz / fichero).read_text(encoding='utf-8')
+            for antigua in self.ANTIGUAS:
+                with self.subTest(fichero=fichero, antigua=antigua):
+                    self.assertFalse(antigua in texto, f"{antigua} sigue en {fichero}")
