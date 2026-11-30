@@ -107,6 +107,7 @@ def dashboard(request):
 # PRODUCTOS
 
 @login_required(login_url='login')
+@requiere_rol('admin', 'vendedor', 'cliente')
 def lista_productos(request):
     """Lista de productos."""
     productos = Producto.objects.filter(activo=True)
@@ -135,6 +136,7 @@ def lista_productos(request):
 
 
 @login_required(login_url='login')
+@requiere_rol('admin', 'vendedor', 'cliente')
 def detalle_producto(request, pk):
     """Detalle de un producto."""
     producto = get_object_or_404(Producto, pk=pk, activo=True)
@@ -148,12 +150,9 @@ def detalle_producto(request, pk):
 
 
 @login_required(login_url='login')
+@requiere_rol('admin')
 def crear_producto(request):
     """Crear nuevo producto (solo admin)."""
-    if not hasattr(request.user, 'role') or request.user.role.role != 'admin':
-        messages.error(request, 'No tienes permisos para realizar esta acción')
-        return redirect('dashboard')
-    
     if request.method == 'POST':
         form = ProductoForm(request.POST, request.FILES)
         if form.is_valid():
@@ -167,12 +166,9 @@ def crear_producto(request):
 
 
 @login_required(login_url='login')
+@requiere_rol('admin')
 def editar_producto(request, pk):
     """Editar producto (solo admin)."""
-    if not hasattr(request.user, 'role') or request.user.role.role != 'admin':
-        messages.error(request, 'No tienes permisos para realizar esta acción')
-        return redirect('dashboard')
-    
     producto = get_object_or_404(Producto, pk=pk)
     
     if request.method == 'POST':
@@ -190,12 +186,9 @@ def editar_producto(request, pk):
 # PROVEEDORES
 
 @login_required(login_url='login')
+@requiere_rol('admin', 'vendedor')
 def lista_proveedores(request):
     """Lista de proveedores."""
-    if not hasattr(request.user, 'role') or request.user.role.role not in ['admin', 'vendedor']:
-        messages.error(request, 'No tienes permisos para ver esta sección')
-        return redirect('dashboard')
-    
     proveedores = Proveedor.objects.filter(activo=True)
     
     busqueda = request.GET.get('q', '')
@@ -213,12 +206,9 @@ def lista_proveedores(request):
 
 
 @login_required(login_url='login')
+@requiere_rol('admin', 'vendedor')
 def detalle_proveedor(request, pk):
     """Detalle de un proveedor."""
-    if not hasattr(request.user, 'role') or request.user.role.role not in ['admin', 'vendedor']:
-        messages.error(request, 'No tienes permisos para ver esta sección')
-        return redirect('dashboard')
-    
     proveedor = get_object_or_404(Proveedor, pk=pk, activo=True)
     productos = proveedor.productos.filter(activo=True)
     
@@ -230,12 +220,9 @@ def detalle_proveedor(request, pk):
 
 
 @login_required(login_url='login')
+@requiere_rol('admin')
 def crear_proveedor(request):
     """Crear nuevo proveedor (solo admin)."""
-    if not hasattr(request.user, 'role') or request.user.role.role != 'admin':
-        messages.error(request, 'No tienes permisos para realizar esta acción')
-        return redirect('dashboard')
-    
     if request.method == 'POST':
         form = ProveedorForm(request.POST)
         if form.is_valid():
@@ -251,15 +238,14 @@ def crear_proveedor(request):
 # VENTAS
 
 @login_required(login_url='login')
+@requiere_rol('admin', 'vendedor', 'cliente')
 def lista_ventas(request):
     """Lista de ventas."""
-    if hasattr(request.user, 'role') and request.user.role.role == 'cliente':
+    # El cliente solo ve sus compras; admin y vendedor, todas.
+    if request.user.role.role == 'cliente':
         ventas = Venta.objects.filter(cliente=request.user)
-    elif hasattr(request.user, 'role') and request.user.role.role in ['admin', 'vendedor']:
-        ventas = Venta.objects.all()
     else:
-        messages.error(request, 'No tienes permisos para ver esta sección')
-        return redirect('dashboard')
+        ventas = Venta.objects.all()
     
     estado = request.GET.get('estado', '')
     if estado:
@@ -326,12 +312,9 @@ def _obtener_datos_evolucion_mensual():
 
 
 @login_required(login_url='login')
+@requiere_rol('admin')
 def reportes(request):
     """Vista de reportes y estadísticas."""
-    if not hasattr(request.user, 'role') or request.user.role.role != 'admin':
-        messages.error(request, 'No tienes permisos para ver reportes')
-        return redirect('dashboard')
-    
     # --- Datos existentes ---
     ventas_por_categoria = Venta.objects.values('producto__categoria').annotate(
         total=Sum('cantidad'),
@@ -433,15 +416,14 @@ def crear_venta(request):
  
  
 @login_required(login_url='login')
+@requiere_rol('admin', 'vendedor', 'cliente')
 def detalle_venta(request, pk):
     """
     Detalle de una venta individual.
     El cliente solo puede ver sus propias ventas.
     Admin y vendedor pueden ver cualquiera.
     """
-    user_role = getattr(request.user, 'role', None)
- 
-    if user_role and user_role.role == 'cliente':
+    if request.user.role.role == 'cliente':
         # get_object_or_404 con cliente=request.user asegura que
         # un cliente no pueda ver ventas de otros usuarios
         # simplemente cambiando el pk en la URL.

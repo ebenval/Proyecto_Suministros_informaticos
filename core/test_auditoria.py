@@ -465,3 +465,127 @@ class TestS05ContrasenasDemoCumplenPolitica(TestCase):
             for antigua in self.ANTIGUAS:
                 with self.subTest(fichero=fichero, antigua=antigua):
                     self.assertFalse(antigua in texto, f"{antigua} sigue en {fichero}")
+
+
+# ===========================================================================
+# PR-5 — Control de acceso y autenticación
+# ===========================================================================
+
+from django.contrib.auth.models import AnonymousUser
+from django.contrib.messages import get_messages
+from django.contrib.messages.storage.fallback import FallbackStorage
+from django.http import HttpResponse
+from django.test import RequestFactory
+
+from core.auth import MENSAJE_SIN_PERMISO, requiere_rol
+
+
+class TestM01DecoradorRequiereRol(TestCase):
+    """M-01: requiere_rol existía pero ninguna vista lo usaba (auth.py al 0 %)."""
+
+    def setUp(self):
+        self.factory = RequestFactory()
+
+        @requiere_rol('admin', 'vendedor')
+        def vista(request):
+            return HttpResponse('ok')
+        self.vista = vista
+
+    def peticion(self, user):
+        request = self.factory.get('/x/')
+        request.user = user
+        request.session = {}
+        request._messages = FallbackStorage(request)
+        return request
+
+    def test_rol_permitido(self):
+        for rol in ('admin', 'vendedor'):
+            with self.subTest(rol=rol):
+                user = crear_usuario(f'dec_{rol}', rol)
+                self.assertEqual(self.vista(self.peticion(user)).content, b'ok')
+
+    def test_rol_no_permitido(self):
+        request = self.peticion(crear_usuario('dec_cli', 'cliente'))
+        response = self.vista(request)
+        self.assertEqual((response.status_code, response.url), (302, reverse('dashboard')))
+        self.assertEqual([str(m) for m in get_messages(request)], [MENSAJE_SIN_PERMISO])
+
+    def test_sin_rol(self):
+        user = User.objects.create_user('dec_sin_rol')
+        UserRole.objects.filter(user=user).delete()
+        user = User.objects.get(pk=user.pk)  # sin la relación cacheada
+        self.assertEqual(self.vista(self.peticion(user)).status_code, 302)
+
+    def test_anonimo(self):
+        self.assertEqual(self.vista(self.peticion(AnonymousUser())).status_code, 302)
+
+    def test_conserva_nombre_de_la_vista(self):
+        self.assertEqual(self.vista.__name__, 'vista')
+
+
+class TestM01MatrizDePermisos(TestCase):
+    """
+    M-01 / M-07: matriz rol × URL (GET) tras centralizar los permisos.
+    200 = acceso; 'dash' = redirige al dashboard con MENSAJE_SIN_PERMISO;
+    'login' = pide iniciar sesión. Un usuario sin rol solo ve el dashboard.
+    """
+
+    PASSWORD = 'matriz1234Test'
+    ROLES = ('admin', 'vendedor', 'cliente', 'sin_rol')
+
+    #                         admin    vendedor  cliente  sin_rol
+    ESPERADO = {
+        'dashboard':          (200,    200,      200,     200),
+        'lista_productos':    (200,    200,      200,     'dash'),
+        'detalle_producto':   (200,    200,      200,     'dash'),
+        'crear_producto':     (200,    'dash',   'dash',  'dash'),
+        'editar_producto':    (200,    'dash',   'dash',  'dash'),
+        'lista_proveedores':  (200,    200,      'dash',  'dash'),
+        'detalle_proveedor':  (200,    200,      'dash',  'dash'),
+        'crear_proveedor':    (200,    'dash',   'dash',  'dash'),
+        'lista_ventas':       (200,    200,      200,     'dash'),
+        'crear_venta':        ('dash', 'dash',   200,     'dash'),
+        'detalle_venta':      (200,    200,      200,     'dash'),
+        'reportes':           (200,    'dash',   'dash',  'dash'),
+    }
+
+    def setUp(self):
+        proveedor = crear_proveedor()
+        producto = crear_producto(proveedor)
+        for rol in ('admin', 'vendedor', 'cliente'):
+            crear_usuario(f'm_{rol}', rol, self.PASSWORD)
+        sin_rol = User.objects.create_user('m_sin_rol', password=self.PASSWORD)
+        UserRole.objects.filter(user=sin_rol).delete()
+        venta = Venta.objects.create(
+            numero_venta='VEN-MATRIZ', cliente=User.objects.get(username='m_cliente'),
+            producto=producto, cantidad=1, precio_unitario=producto.precio_venta,
+        )
+        self.args = {
+            'detalle_producto': [producto.pk], 'editar_producto': [producto.pk],
+            'detalle_proveedor': [proveedor.pk], 'detalle_venta': [venta.pk],
+        }
+
+    def url(self, nombre):
+        return reverse(nombre, args=self.args.get(nombre, []))
+
+    def test_matriz(self):
+        for indice, rol in enumerate(self.ROLES):
+            self.client.login(username=f'm_{rol}', password=self.PASSWORD)
+            for nombre, esperados in self.ESPERADO.items():
+                esperado = esperados[indice]
+                with self.subTest(rol=rol, url=nombre):
+                    response = self.client.get(self.url(nombre))
+                    if esperado == 'dash':
+                        self.assertRedirects(response, reverse('dashboard'), fetch_redirect_response=False)
+                        mensajes = [str(m) for m in get_messages(response.wsgi_request)]
+                        self.assertIn(MENSAJE_SIN_PERMISO, mensajes)
+                    else:
+                        self.assertEqual(response.status_code, esperado)
+            self.client.logout()
+
+    def test_anonimo_siempre_al_login(self):
+        for nombre in self.ESPERADO:
+            with self.subTest(url=nombre):
+                response = self.client.get(self.url(nombre))
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(response.url.startswith(reverse('login')), response.url)

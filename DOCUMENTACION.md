@@ -182,7 +182,7 @@ Igual que Venta pero orientado a compras a proveedores. Incluye `fecha_recepcion
 - Registro con asignación automática de rol `cliente`
 - Logout con limpieza de sesión
 - `@login_required` en todas las vistas protegidas
-- Decorador `requiere_rol(*roles)` en `auth.py` — elimina código duplicado y centraliza el control de acceso
+- Decorador `requiere_rol(*roles)` en `auth.py` — aplicado en todas las vistas que dependen del rol (todas salvo login, registro, logout e inicio). Si el rol no está permitido, o el usuario no tiene rol, redirige al dashboard con el aviso *"No tienes permisos para acceder a esta sección."*
 
 ```python
 @login_required(login_url='login')
@@ -261,7 +261,12 @@ Cuando el stock cae al 90% del mínimo definido, el producto se marca visualment
 | Ver reportes y gráficas | ✅ | ❌ | ❌ |
 | Ver todas las ventas | ✅ | ❌ | ✅ |
 | Ver sus propias compras | ✅ | ✅ | N/A |
+| Ver detalle de una venta | ✅ (todas) | ✅ (solo las suyas; ajenas → 404) | ✅ (todas) |
 | Panel administrativo Django | ✅ | ❌ | ❌ |
+
+- **Panel de Django (`/admin/`)**: depende de `is_staff`/`is_superuser`, no del rol de la aplicación.
+- **Denegado** = redirección al dashboard con el aviso de falta de permisos. Sin sesión, cualquier URL protegida redirige al login.
+- La matriz completa rol × URL está cubierta por `TestM01MatrizDePermisos` en `core/test_auditoria.py`.
 
 ---
 
@@ -410,7 +415,7 @@ Django incluye ORM, sistema de autenticación, panel de administración y sistem
 Para desarrollo y proyectos académicos es suficiente, no requiere instalación de servidor separado y el archivo `db.sqlite3` es portable. En producción se migraría a PostgreSQL cambiando únicamente la configuración en `settings.py`.
 
 ### ¿Por qué decorador `requiere_rol` en lugar de `if/else` en cada vista?
-El bloque de comprobación de rol se repetía en 8 vistas. El decorador centraliza esa lógica en `auth.py` — si cambia la lógica de permisos, se modifica en un único lugar.
+El bloque de comprobación de rol estaba repetido (con mensajes distintos) en 7 vistas y otras 2 usaban `getattr` con criterios propios. Ahora las 11 vistas que dependen del rol usan `@requiere_rol(...)`: si cambia la lógica de permisos, se modifica en un único lugar, y todas responden igual (incluido el usuario sin rol).
 
 ### ¿Por qué `F()` al descontar stock?
 ```python
