@@ -5,6 +5,7 @@ Formularios para la aplicación core.
 from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
+from .imagenes import TIPOS_MIME_ADMITIDOS
 from .models import Proveedor, Producto, Venta, CompraProveedor
 
 
@@ -106,7 +107,7 @@ class ProductoForm(forms.ModelForm):
             'ubicacion_almacen': forms.TextInput(attrs={'class': 'form-control'}),
             'color': forms.TextInput(attrs={'class': 'form-control'}),
             'especificaciones': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
-            'imagen': forms.FileInput(attrs={'class': 'form-control'}),
+            'imagen': forms.FileInput(attrs={'class': 'form-control', 'accept': TIPOS_MIME_ADMITIDOS}),
             'activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 

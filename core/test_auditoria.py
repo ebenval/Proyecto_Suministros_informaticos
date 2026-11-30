@@ -1392,3 +1392,108 @@ class TestM08AvisoVentaPorDebajoDeCompra(TestCase):
             with self.subTest(rol=rol):
                 self.client.force_login(crear_usuario(f'm08_{rol}', rol))
                 self.assertNotContains(self.client.get(url), AVISO_VENTA_CON_PERDIDAS)
+
+
+import os
+import shutil
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
+
+
+def fichero_imagen(formato, nombre, tamano=(20, 20), ruido=False):
+    """Imagen real generada con Pillow, como la subiría un navegador."""
+    buffer = io.BytesIO()
+    if ruido:
+        imagen = Image.frombytes('RGB', tamano, os.urandom(tamano[0] * tamano[1] * 3))
+    else:
+        imagen = Image.new('RGB', tamano, (200, 30, 30))
+    imagen.save(buffer, format=formato)
+    return SimpleUploadedFile(nombre, buffer.getvalue(), content_type=f'image/{formato.lower()}')
+
+
+class TestM09ImagenesDeProducto(TestCase):
+    """M-09: se aceptaba cualquier imagen sin límite de tamaño y se guardaba con
+    el nombre original. Ahora: solo JPG/PNG/WEBP verificados con Pillow, como
+    máximo 2 MB y con un nombre aleatorio."""
+
+    RUTA = re.compile(r'^productos/[0-9a-f]{32}\.(jpg|png|webp)$')
+
+    def setUp(self):
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media, ignore_errors=True)
+        ajuste = self.settings(MEDIA_ROOT=self.media)
+        ajuste.enable()
+        self.addCleanup(ajuste.disable)
+        self.proveedor = crear_proveedor()
+        self.client.force_login(crear_usuario('m09_admin', 'admin'))
+
+    def subir(self, fichero, referencia='REF-IMG'):
+        datos = datos_producto(self.proveedor, numero_referencia=referencia)
+        datos['imagen'] = fichero
+        return self.client.post(reverse('crear_producto'), datos)
+
+    def guardado(self, referencia='REF-IMG'):
+        return Producto.objects.filter(numero_referencia=referencia).first()
+
+    def test_formatos_admitidos_con_nombre_aleatorio(self):
+        for formato, nombre, extension in (('JPEG', 'Mi foto secreta.jpg', '.jpg'),
+                                           ('PNG', 'Mi foto secreta.png', '.png'),
+                                           ('WEBP', 'Mi foto secreta.webp', '.webp')):
+            with self.subTest(formato=formato):
+                referencia = f'REF-{formato}'
+                response = self.subir(fichero_imagen(formato, nombre), referencia)
+                self.assertRedirects(response, reverse('lista_productos'), fetch_redirect_response=False)
+                ruta = self.guardado(referencia).imagen.name
+                self.assertRegex(ruta, self.RUTA)
+                self.assertTrue(ruta.endswith(extension))
+                self.assertNotIn('secreta', ruta)
+                self.assertTrue((Path(self.media) / ruta).is_file())
+
+    def test_la_extension_sale_del_contenido_no_del_nombre(self):
+        self.subir(fichero_imagen('PNG', 'engaño.jpg'))
+        self.assertTrue(self.guardado().imagen.name.endswith('.png'))
+
+    def test_otros_formatos_de_imagen_rechazados(self):
+        for formato, nombre in (('GIF', 'animada.gif'), ('BMP', 'mapa.bmp'), ('GIF', 'disfrazada.png')):
+            with self.subTest(formato=formato, nombre=nombre):
+                response = self.subir(fichero_imagen(formato, nombre))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'Formato de imagen no admitido')
+                self.assertIsNone(self.guardado())
+
+    def test_fichero_que_no_es_imagen(self):
+        response = self.subir(SimpleUploadedFile('virus.png', b'<script>alert(1)</script>', content_type='image/png'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['form'].errors.get('imagen'))
+        self.assertIsNone(self.guardado())
+        self.assertEqual(os.listdir(self.media), [])
+
+    def test_mas_de_2_mb(self):
+        grande = fichero_imagen('PNG', 'grande.png', tamano=(1000, 1000), ruido=True)
+        self.assertGreater(grande.size, 2 * 1024 * 1024)
+        response = self.subir(grande)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'el máximo es 2 MB')
+        self.assertIsNone(self.guardado())
+
+    def test_editar_sin_cambiar_la_imagen_la_conserva(self):
+        self.subir(fichero_imagen('PNG', 'a.png'))
+        producto = self.guardado()
+        ruta = producto.imagen.name
+        datos = datos_producto(self.proveedor, numero_referencia='REF-IMG', nombre='Renombrado')
+        response = self.client.post(reverse('editar_producto', args=[producto.pk]), datos)
+        self.assertRedirects(response, reverse('detalle_producto', args=[producto.pk]), fetch_redirect_response=False)
+        producto.refresh_from_db()
+        self.assertEqual((producto.nombre, producto.imagen.name), ('Renombrado', ruta))
+
+    def test_el_modelo_valida_tambien_en_el_admin(self):
+        producto = crear_producto(self.proveedor)
+        producto.imagen = fichero_imagen('GIF', 'x.gif')
+        with self.assertRaises(ValidationError) as ctx:
+            producto.full_clean()
+        self.assertIn('imagen', ctx.exception.message_dict)
+
+    def test_el_input_solo_ofrece_formatos_admitidos(self):
+        response = self.client.get(reverse('crear_producto'))
+        self.assertContains(response, 'accept="image/jpeg,image/png,image/webp"')

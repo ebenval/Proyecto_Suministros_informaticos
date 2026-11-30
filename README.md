@@ -284,8 +284,8 @@ No se han aplicado las migraciones. Ejecuta `python manage.py migrate`.
 **Las gráficas no aparecen en reportes**
 Chart.js se carga desde Internet. Verifica que tienes conexión a Internet o que tu red no bloquea `cdn.jsdelivr.net`.
 
-**Las imágenes de productos no se guardan**
-Verifica que existe la carpeta `media/productos/` en la raíz del proyecto. Si no existe, créala con `mkdir media\productos`.
+**La imagen de un producto no se acepta**
+Solo se admiten imágenes **JPG, PNG o WEBP** de **2 MB como máximo**. Se comprueba el contenido real del fichero, así que renombrar un GIF a `.png` no sirve: conviértelo antes. Las imágenes se guardan en `media/productos/` (la carpeta se crea sola) con un nombre aleatorio.
 
 **"Demasiados intentos fallidos" al iniciar sesión (error 429)**
 Tras **5 intentos fallidos seguidos** con el mismo usuario desde el mismo equipo, ese usuario queda bloqueado **15 minutos** en ese equipo (en `/login/` y en `/admin/login/`), aunque luego escribas bien la contraseña. Otros usuarios no se ven afectados. Puedes esperar o desbloquear a mano:

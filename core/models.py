@@ -10,6 +10,8 @@ from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
 
+from .imagenes import RutaAleatoria, validar_imagen_producto
+
 
 CENTIMO = Decimal('0.01')
 
@@ -151,7 +153,14 @@ class Producto(TimeStampedModel):
     color = models.CharField(max_length=50, blank=True)
     especificaciones = models.TextField(blank=True)
     
-    imagen = models.ImageField(upload_to='productos/', blank=True, null=True)
+    # M-09: JPG/PNG/WEBP verificados con Pillow, máx. 2 MB, nombre aleatorio.
+    imagen = models.ImageField(
+        upload_to=RutaAleatoria('productos'),
+        validators=[validar_imagen_producto],
+        blank=True,
+        null=True,
+        help_text='JPG, PNG o WEBP; máximo 2 MB.',
+    )
     activo = models.BooleanField(default=True)
 
     objects = ProductoQuerySet.as_manager()

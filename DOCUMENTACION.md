@@ -153,7 +153,7 @@ Método destacado: `facturacion_total()` — suma `total_con_iva()` de las compr
 | stock_actual / stock_minimo | PositiveIntegerField | Control de inventario |
 | ubicacion_almacen | CharField | Localización física |
 | color / especificaciones | CharField/TextField | Características adicionales |
-| imagen | ImageField | Foto del producto |
+| imagen | ImageField | Foto del producto. Solo **JPG, PNG o WEBP** (se comprueba el contenido con Pillow, no la extensión) y como máximo **2 MB**. Se guarda en `media/productos/` con un nombre aleatorio (`<32 hex>.jpg/.png/.webp`), sin conservar el nombre original del fichero. Validado en el modelo, así que también aplica en `/admin/` (`core/imagenes.py`) |
 
 Métodos destacados:
 - `alertar_stock_bajo()` → `True` si `stock_actual <= stock_minimo * 0.9` (se calcula como `stock_actual * 10 <= stock_minimo * 9` para usar solo enteros)
