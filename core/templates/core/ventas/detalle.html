@@ -5,10 +5,6 @@
 {% block content %}
 <div class="dashboard">
 
-    {# Mensajes flash #}
-    {% for message in messages %}
-        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-    {% endfor %}
 
     {# Barra de navegación superior: enlace para volver al listado #}
     <div style="margin-bottom:1rem;">

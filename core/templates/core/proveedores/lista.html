@@ -11,9 +11,6 @@
         {% endif %}
     </div>
 
-    {% for message in messages %}
-        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-    {% endfor %}
 
     {# Búsqueda por nombre o email #}
     <form method="GET" action="{% url 'lista_proveedores' %}" style="margin-bottom:1.5rem; display:flex; gap:1rem;">

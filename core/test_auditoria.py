@@ -805,3 +805,56 @@ class TestS01ConfiguracionAxes(_SettingsDesdeEntornoMixin, SimpleTestCase):
     def test_version_fijada_en_requirements(self):
         requisitos = (settings.BASE_DIR / 'requirements.txt').read_text(encoding='utf-8').split()
         self.assertTrue(any(r.lower().startswith('django-axes==') for r in requisitos), requisitos)
+
+
+class TestB08MensajesVisiblesEnPantalla(TestCase):
+    """
+    B-08 (fallo de la prueba manual de PR-5): un cliente que abre /proveedores/
+    vuelve al dashboard SIN ningún aviso, porque ni base.html ni dashboard.html
+    pintan los mensajes. El mensaje se queda en cola y aparece después, fuera
+    de contexto, en la siguiente página que sí los pinta (/ventas/), junto al
+    "Bienvenido" del login que tampoco se vio.
+
+    La matriz de M-01 no lo detectaba porque comprobaba el almacén de mensajes
+    (get_messages), no el HTML que ve el usuario. Estos tests miran el HTML.
+    """
+
+    PASSWORD = 'Raton-Verde-2026'
+    AVISO_HTML = f'>{MENSAJE_SIN_PERMISO}<'
+
+    def setUp(self):
+        self.producto = crear_producto(crear_proveedor())
+        crear_usuario('cliente1', 'cliente', self.PASSWORD)
+
+    def entrar(self):
+        return self.client.post(reverse('login'), {'username': 'cliente1', 'password': self.PASSWORD}, follow=True)
+
+    def test_el_bienvenido_se_ve_en_el_dashboard(self):
+        response = self.entrar()
+        self.assertEqual(response.redirect_chain[-1][0], reverse('dashboard'))
+        self.assertContains(response, 'Bienvenido cliente1', count=1)
+
+    def test_cliente_abre_proveedores_y_ve_el_aviso_en_el_dashboard(self):
+        self.entrar()
+        response = self.client.get('/proveedores/', follow=True)
+        self.assertEqual(response.redirect_chain, [(reverse('dashboard'), 302)])
+        self.assertContains(response, self.AVISO_HTML, count=1, html=False)
+
+    def test_el_aviso_no_reaparece_despues_fuera_de_contexto(self):
+        self.entrar()
+        self.client.get('/proveedores/', follow=True)
+        response = self.client.get(reverse('lista_ventas'))
+        self.assertNotContains(response, MENSAJE_SIN_PERMISO)
+        self.assertNotContains(response, 'Bienvenido cliente1')
+
+    def test_los_mensajes_no_salen_duplicados(self):
+        """Las plantillas que ya pintaban mensajes no deben repetirlos."""
+        self.entrar()
+        response = self.client.post(reverse('crear_venta'),
+                                    {'producto': self.producto.pk, 'cantidad': 1}, follow=True)
+        self.assertEqual(response.redirect_chain[-1][0], reverse('lista_ventas'))
+        self.assertContains(response, 'Compra realizada', count=1)
+
+    def test_el_login_pinta_el_error_una_sola_vez(self):
+        response = self.client.post(reverse('login'), {'username': 'cliente1', 'password': 'mal'})
+        self.assertContains(response, 'Usuario o contraseña incorrectos', count=1)

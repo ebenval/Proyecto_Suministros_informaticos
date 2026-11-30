@@ -19,6 +19,15 @@
     </header>
 
     <main class="container">
+        {# B-08: los mensajes se pintan aquí, una sola vez, en todas las páginas. #}
+        {# Las plantillas hijas NO deben volver a recorrer `messages`. #}
+        {% if messages %}
+            <div class="mensajes-flash" role="status">
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
         {% block content %}
         <p>Contenido aquí</p>
         {% endblock %}

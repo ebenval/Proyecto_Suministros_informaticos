@@ -9,9 +9,6 @@
         <a href="{% url 'lista_proveedores' %}" style="color:#3498db; text-decoration:none;">← Volver a proveedores</a>
     </div>
 
-    {% for message in messages %}
-        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-    {% endfor %}
 
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
         <h2>{{ proveedor.nombre_empresa }}</h2>

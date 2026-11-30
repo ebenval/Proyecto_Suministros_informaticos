@@ -11,9 +11,6 @@
 
     <h2 style="margin-bottom:1.5rem;">{{ titulo }}</h2>
 
-    {% for message in messages %}
-        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-    {% endfor %}
 
     {#
         Este formulario NO tiene enctype="multipart/form-data" porque

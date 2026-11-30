@@ -12,9 +12,6 @@
         {% endif %}
     </div>
  
-    {% for message in messages %}
-        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-    {% endfor %}
  
     {% if user.role.role != 'cliente' %}
         <form method="GET" action="{% url 'lista_ventas' %}" style="margin-bottom:1.5rem; display:flex; gap:1rem; align-items:center;">
