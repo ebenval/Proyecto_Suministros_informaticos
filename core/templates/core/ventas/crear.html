@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load static %}
  
 {% block title %}Realizar compra{% endblock %}
  
@@ -77,52 +78,7 @@
     </form>
 </div>
  
-<script>
-    const selectProducto = document.getElementById('id_producto');
-    const inputCantidad  = document.querySelector('input[name="cantidad"]');
-    const infoPanel      = document.getElementById('info-producto');
-    const panelTotal     = document.getElementById('panel-total');
-    const infoPrecio     = document.getElementById('info-precio');
-    const infoStock      = document.getElementById('info-stock');
-    const totalEl        = document.getElementById('total-estimado');
- 
-    const productos = {
-        {% for producto in form.producto.queryset %}
-            "{{ producto.pk }}": {
-                precio: parseFloat("{{ producto.precio_venta|stringformat:'f' }}"),
-                stock: {{ producto.stock_actual }},
-                nombre: "{{ producto.nombre|escapejs }}"
-            }{% if not forloop.last %},{% endif %}
-        {% endfor %}
-    };
- 
-    function actualizarInfo() {
-        const pk = selectProducto.value;
-        const cantidad = parseInt(inputCantidad.value) || 1;
- 
-        if (pk && productos[pk]) {
-            const p = productos[pk];
-            infoPrecio.textContent = p.precio.toFixed(2) + ' EUR';
-            infoStock.textContent  = p.stock + ' uds.';
-            infoPanel.style.display = 'block';
-            inputCantidad.max = p.stock;
-            const total = (p.precio * cantidad).toFixed(2);
-            totalEl.textContent = total + ' EUR';
-            panelTotal.style.display = 'block';
-        } else {
-            infoPanel.style.display  = 'none';
-            panelTotal.style.display = 'none';
-        }
-    }
- 
-    selectProducto.addEventListener('change', actualizarInfo);
-    inputCantidad.addEventListener('input', actualizarInfo);
- 
-    const params = new URLSearchParams(window.location.search);
-    const productoParam = params.get('producto');
-    if (productoParam && selectProducto.querySelector('option[value="' + productoParam + '"]')) {
-        selectProducto.value = productoParam;
-        actualizarInfo();
-    }
-</script>
+{# S-02: sin JS en línea; los datos de los productos van en un bloque JSON #}
+{{ productos_compra|json_script:"productos-compra" }}
+<script src="{% static 'core/js/compra.js' %}"></script>
 {% endblock %}

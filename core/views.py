@@ -374,6 +374,14 @@ def reportes(request):
     }
     return render(request, 'core/reportes.html', context)
 
+def _productos_compra(form):
+    """Datos para compra.js (S-02): precio como texto con punto decimal, sin formato local."""
+    return {
+        str(p.pk): {'precio': f'{p.precio_venta:.2f}', 'stock': p.stock_actual, 'nombre': p.nombre}
+        for p in form.fields['producto'].queryset
+    }
+
+
 @login_required(login_url='login')
 @requiere_rol('cliente')  # A-03: admin y vendedor no compran
 def crear_venta(request):
@@ -425,7 +433,8 @@ def crear_venta(request):
                     'cantidad',
                     f'Stock insuficiente: solo quedan {producto.stock_actual} unidades.'
                 )
-            return render(request, 'core/ventas/crear.html', {'form': form, 'producto_id': None})
+            return render(request, 'core/ventas/crear.html',
+                          {'form': form, 'producto_id': None, 'productos_compra': _productos_compra(form)})
 
         messages.success(
             request,
@@ -441,6 +450,7 @@ def crear_venta(request):
     context = {
         'form': form,
         'producto_id': producto_preseleccionado,
+        'productos_compra': _productos_compra(form),
     }
     return render(request, 'core/ventas/crear.html', context)
  

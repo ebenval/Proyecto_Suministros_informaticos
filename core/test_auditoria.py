@@ -1812,3 +1812,97 @@ class TestB11IdiomaYZonaHoraria(TestCase):
         response = self.client.post(reverse('register'), {'username': '', 'email': 'x@ejemplo.com',
                                                           'password1': 'a', 'password2': 'a'})
         self.assertContains(response, 'Este campo es obligatorio.')
+
+
+CHART_JS_URL = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js'
+CHART_JS_SRI = 'sha384-FcQlsUOd0TJjROrBxhJdUhXTUgNJQxTMcxZe6nHbaEfFL1zjQ+bq/uRoBQxb0KMo'
+
+
+class TestS02CspYSri(TestCase):
+    """S-02: sin Content-Security-Policy y con Chart.js del CDN sin SRI."""
+
+    PASSWORD = 'csp1234Test'
+
+    def setUp(self):
+        self.proveedor = crear_proveedor()
+        self.producto = crear_producto(self.proveedor)
+        for rol in ('admin', 'vendedor', 'cliente'):
+            crear_usuario(f'csp_{rol}', rol, self.PASSWORD)
+        User.objects.filter(username='csp_admin').update(is_staff=True, is_superuser=True)
+        self.venta = Venta.objects.create(
+            numero_venta='VEN-CSP', cliente=User.objects.get(username='csp_cliente'),
+            producto=self.producto, cantidad=1, precio_unitario=Decimal('80'))
+
+    def paginas(self):
+        """(usuario o None, url) de todas las páginas de la aplicación."""
+        p, v, pr = self.producto.pk, self.venta.pk, self.proveedor.pk
+        comunes = [reverse('dashboard'), reverse('lista_productos'), reverse('detalle_producto', args=[p]),
+                   reverse('lista_ventas'), reverse('detalle_venta', args=[v])]
+        yield from ((None, url) for url in (reverse('login'), reverse('register')))
+        yield from (('csp_admin', url) for url in comunes + [
+            reverse('crear_producto'), reverse('editar_producto', args=[p]), reverse('lista_proveedores'),
+            reverse('detalle_proveedor', args=[pr]), reverse('crear_proveedor'), reverse('reportes'),
+            reverse('admin:index'), reverse('admin:core_producto_changelist'),
+            reverse('admin:core_producto_change', args=[p])])
+        yield from (('csp_vendedor', url) for url in comunes + [reverse('lista_proveedores')])
+        yield from (('csp_cliente', url) for url in comunes + [reverse('crear_venta')])
+
+    def recorrer(self):
+        for usuario, url in self.paginas():
+            self.client.logout()
+            if usuario:
+                self.client.login(username=usuario, password=self.PASSWORD)
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)
+            yield usuario, url, response
+
+    @staticmethod
+    def directivas(response):
+        cabecera = response.headers['Content-Security-Policy']
+        return {d.split()[0]: d.split()[1:] for d in (x.strip() for x in cabecera.split(';')) if d}
+
+    def test_cabecera_csp_en_todas_las_paginas(self):
+        for usuario, url, response in self.recorrer():
+            with self.subTest(usuario=usuario, url=url):
+                csp = self.directivas(response)
+                self.assertEqual(csp['default-src'], ["'self'"])
+                self.assertEqual(csp['script-src'], ["'self'", CHART_JS_URL])
+                self.assertEqual(csp['object-src'], ["'none'"])
+                self.assertEqual(csp['base-uri'], ["'self'"])
+                self.assertEqual(csp['form-action'], ["'self'"])
+                self.assertEqual(csp['frame-ancestors'], ["'none'"])
+                self.assertEqual(csp['img-src'], ["'self'", 'data:'])
+
+    def test_ningun_script_en_linea_ni_manejadores(self):
+        """Con script-src sin 'unsafe-inline', un <script> con código o un onclick= se bloquearía."""
+        for usuario, url, response in self.recorrer():
+            html = response.content.decode()
+            with self.subTest(usuario=usuario, url=url):
+                for etiqueta, cuerpo in re.findall(r'(<script\b[^>]*>)(.*?)</script>', html, re.S):
+                    es_datos = 'type="application/json"' in etiqueta
+                    self.assertTrue(es_datos or ('src=' in etiqueta and not cuerpo.strip()),
+                                    f'script en línea: {etiqueta}{cuerpo[:60]}')
+                self.assertNotRegex(html, r'\son[a-z]+\s*=\s*["\']', 'manejador de evento en línea')
+                self.assertNotIn('javascript:', html)
+
+    def test_chart_js_con_sri(self):
+        self.client.login(username='csp_admin', password=self.PASSWORD)
+        html = self.client.get(reverse('reportes')).content.decode()
+        self.assertIn(f'<script src="{CHART_JS_URL}" integrity="{CHART_JS_SRI}" '
+                      f'crossorigin="anonymous" referrerpolicy="no-referrer"></script>', html)
+        self.assertNotIn('chart.umd.min.js', html)  # generado al vuelo por jsDelivr: no admite SRI
+
+    def test_scripts_propios_en_static(self):
+        from django.contrib.staticfiles import finders
+        for fichero in ('core/js/main.js', 'core/js/reportes.js', 'core/js/compra.js'):
+            with self.subTest(fichero=fichero):
+                self.assertIsNotNone(finders.find(fichero))
+
+    def test_datos_de_la_compra_en_json_script(self):
+        """El JS de la compra lee precio y stock de un bloque JSON (sin formatos locales)."""
+        Producto.objects.filter(pk=self.producto.pk).update(precio_venta=Decimal('1234.50'), stock_actual=1500)
+        self.client.login(username='csp_cliente', password=self.PASSWORD)
+        html = self.client.get(reverse('crear_venta')).content.decode()
+        bloque = re.search(r'<script id="productos-compra" type="application/json">(.*?)</script>', html, re.S)
+        datos = json.loads(bloque.group(1))
+        self.assertEqual(datos[str(self.producto.pk)], {'precio': '1234.50', 'stock': 1500, 'nombre': 'Producto Test'})

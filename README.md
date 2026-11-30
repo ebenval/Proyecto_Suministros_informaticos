@@ -282,7 +282,7 @@ Ejecuta `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` y
 No se han aplicado las migraciones. Ejecuta `python manage.py migrate`.
 
 **Las gráficas no aparecen en reportes**
-Chart.js se carga desde Internet. Verifica que tienes conexión a Internet o que tu red no bloquea `cdn.jsdelivr.net`.
+Chart.js 4.4.0 se carga desde `cdn.jsdelivr.net` con comprobación de integridad (SRI) y la política de seguridad (CSP) solo permite ese fichero exacto. Verifica que tienes conexión a Internet y que tu red no bloquea `cdn.jsdelivr.net`. Si actualizas Chart.js, cambia a la vez la URL y el `integrity` de `core/templates/core/reportes.html` y `CHART_JS_URL` en `mysite/settings.py`; con un hash incorrecto el navegador no ejecuta el script (lo verás en la consola).
 
 **La imagen de un producto no se acepta**
 Solo se admiten imágenes **JPG, PNG o WEBP** de **2 MB como máximo**. Se comprueba el contenido real del fichero, así que renombrar un GIF a `.png` no sirve: conviértelo antes. Las imágenes se guardan en `media/productos/` (la carpeta se crea sola) con un nombre aleatorio.

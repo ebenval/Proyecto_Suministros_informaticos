@@ -16,6 +16,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -96,6 +97,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',  # S-02
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -175,6 +177,28 @@ AXES_COOLOFF_TIME = timedelta(minutes=15)
 AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_TEMPLATE = 'core/bloqueado.html'
+
+# ---------------------------------------------------------------------------
+# Content-Security-Policy (S-02), con el middleware nativo de Django 6.1.
+# - Scripts: solo los de static/ y el fichero exacto de Chart.js (con SRI en
+#   reportes.html). Sin 'unsafe-inline': ningún <script> con código ni
+#   onclick= en las plantillas; los datos van en bloques json_script.
+# - Estilos: 'unsafe-inline' porque las plantillas aún tienen atributos
+#   style="..." (riesgo residual bajo, ver B-14 en AUDITORIA.md).
+# ---------------------------------------------------------------------------
+CHART_JS_URL = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js'
+SECURE_CSP = {
+    'default-src': [CSP.SELF],
+    'script-src': [CSP.SELF, CHART_JS_URL],
+    'style-src': [CSP.SELF, CSP.UNSAFE_INLINE],
+    'img-src': [CSP.SELF, 'data:'],
+    'font-src': [CSP.SELF],
+    'connect-src': [CSP.SELF],
+    'object-src': [CSP.NONE],
+    'base-uri': [CSP.SELF],
+    'form-action': [CSP.SELF],
+    'frame-ancestors': [CSP.NONE],
+}
 
 # Durante `manage.py test` se usa un hasher rápido: PBKDF2 hace que cada
 # create_user()/login() tarde ~0,5 s y la suite pasaba de 2 s a ~100 s.
