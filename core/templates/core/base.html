@@ -10,10 +10,39 @@
 <body>
     <header>
         <nav>
-            <h1>mysite</h1>
+            <h1><a href="{% url 'index' %}">SuministrosIT</a></h1>
+            {# M-11: menú según el rol y cierre de sesión por POST en todas las páginas #}
             <ul>
-                <li><a href="/">Inicio</a></li>
-                <li><a href="/admin/">Admin</a></li>
+                {% if user.is_authenticated %}
+                    {% with rol=user.role.role %}
+                        <li><a href="{% url 'dashboard' %}">Inicio</a></li>
+                        {% if rol %}
+                            <li><a href="{% url 'lista_productos' %}">Catálogo</a></li>
+                        {% endif %}
+                        {% if rol == 'admin' or rol == 'vendedor' %}
+                            <li><a href="{% url 'lista_proveedores' %}">Proveedores</a></li>
+                        {% endif %}
+                        {% if rol %}
+                            <li><a href="{% url 'lista_ventas' %}">{% if rol == 'cliente' %}Mis compras{% else %}Ventas{% endif %}</a></li>
+                        {% endif %}
+                        {% if rol == 'admin' %}
+                            <li><a href="{% url 'reportes' %}">Reportes</a></li>
+                        {% endif %}
+                    {% endwith %}
+                    {% if user.is_staff %}
+                        <li><a href="{% url 'admin:index' %}">Admin</a></li>
+                    {% endif %}
+                    <li class="nav-usuario">{{ user.username }}</li>
+                    <li>
+                        <form method="post" action="{% url 'logout' %}" class="nav-logout">
+                            {% csrf_token %}
+                            <button type="submit">Cerrar sesión</button>
+                        </form>
+                    </li>
+                {% else %}
+                    <li><a href="{% url 'login' %}">Iniciar sesión</a></li>
+                    <li><a href="{% url 'register' %}">Registrarse</a></li>
+                {% endif %}
             </ul>
         </nav>
     </header>

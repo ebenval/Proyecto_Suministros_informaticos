@@ -392,9 +392,9 @@ class TestVistasProtegidas(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_logout_cierra_sesion_y_redirige(self):
-        """Logout debe cerrar la sesión y redirigir a login."""
+        """Logout (por POST, M-11) debe cerrar la sesión y redirigir a login."""
         self.client.login(username='admin_test', password='admin1234Test')
-        response = self.client.get(reverse('logout'))
+        response = self.client.post(reverse('logout'))
         self.assertRedirects(response, reverse('login'))
 
         # Tras el logout, dashboard debe pedir login de nuevo

@@ -1184,7 +1184,12 @@ class TestA05BotonesDeEstado(_EstadosVentaMixin, TestCase):
                 self.como(usuario)
                 response = self.client.get(self.detalle)
                 self.assertBotones(response, True)
-                self.assertContains(response, 'name="csrfmiddlewaretoken"', count=2)
+                # Cada formulario de estado lleva su token CSRF (el menú añade otro para salir)
+                formularios = re.findall(rf'<form method="post" action="{self.accion}">(.*?)</form>',
+                                         response.content.decode(), re.S)
+                self.assertEqual(len(formularios), 2)
+                for formulario in formularios:
+                    self.assertIn('name="csrfmiddlewaretoken"', formulario)
 
     def test_el_cliente_no_ve_los_botones(self):
         self.como('comprador')
@@ -1529,3 +1534,102 @@ class TestS04EmailUnicoEnElRegistro(TestCase):
         response = self.client.post(reverse('register'), self.datos('beatriz', 'beatriz@ejemplo.com'))
         self.assertRedirects(response, reverse('login'), fetch_redirect_response=False)
         self.assertTrue(User.objects.filter(username='beatriz', email='beatriz@ejemplo.com').exists())
+
+
+# ===========================================================================
+# PR-9 — Sesión, plantillas, idioma y CSP
+# ===========================================================================
+
+class TestM11LogoutPorPostYMenu(TestCase):
+    """M-11: logout por GET (una <img src="/logout/"> en otra web desconectaba
+    al usuario) y sin menú ni botón de salir en la interfaz."""
+
+    PASSWORD = 'menu1234Test'
+    FORM_LOGOUT = re.compile(
+        r'<form method="post" action="/logout/" class="nav-logout">\s*'
+        r'<input type="hidden" name="csrfmiddlewaretoken" value="[^"]+">\s*'
+        r'<button type="submit">Cerrar sesión</button>\s*</form>')
+
+    def setUp(self):
+        proveedor = crear_proveedor()
+        self.producto = crear_producto(proveedor)
+        self.proveedor = proveedor
+        for rol in ('admin', 'vendedor', 'cliente'):
+            crear_usuario(f'menu_{rol}', rol, self.PASSWORD)
+        User.objects.filter(username='menu_admin').update(is_staff=True)
+        self.venta = Venta.objects.create(
+            numero_venta='VEN-MENU', cliente=User.objects.get(username='menu_cliente'),
+            producto=self.producto, cantidad=1, precio_unitario=Decimal('80'))
+
+    def entrar(self, rol):
+        self.client.logout()
+        self.client.login(username=f'menu_{rol}', password=self.PASSWORD)
+
+    def paginas(self, rol):
+        comunes = [reverse('dashboard'), reverse('lista_productos'),
+                   reverse('detalle_producto', args=[self.producto.pk]),
+                   reverse('lista_ventas'), reverse('detalle_venta', args=[self.venta.pk])]
+        extra = {
+            'admin': [reverse('crear_producto'), reverse('editar_producto', args=[self.producto.pk]),
+                      reverse('lista_proveedores'), reverse('detalle_proveedor', args=[self.proveedor.pk]),
+                      reverse('crear_proveedor'), reverse('reportes')],
+            'vendedor': [reverse('lista_proveedores'), reverse('detalle_proveedor', args=[self.proveedor.pk])],
+            'cliente': [reverse('crear_venta')],
+        }
+        return comunes + extra[rol]
+
+    def menu(self, response):
+        return re.search(r'<header>.*?</header>', response.content.decode(), re.S).group(0)
+
+    def test_get_logout_no_cierra_la_sesion(self):
+        self.entrar('cliente')
+        response = self.client.get(reverse('logout'))
+        self.assertEqual(response.status_code, 405)
+        self.assertIn('_auth_user_id', self.client.session)
+
+    def test_post_logout_cierra_la_sesion(self):
+        self.entrar('cliente')
+        response = self.client.post(reverse('logout'), follow=True)
+        self.assertEqual(response.redirect_chain, [(reverse('login'), 302)])
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertContains(response, 'Sesión cerrada')
+
+    def test_logout_sin_csrf_se_rechaza(self):
+        cliente = Client(enforce_csrf_checks=True)
+        cliente.login(username='menu_cliente', password=self.PASSWORD)
+        self.assertEqual(cliente.post(reverse('logout')).status_code, 403)
+        self.assertIn('_auth_user_id', cliente.session)
+
+    def test_boton_de_salir_en_todas_las_paginas(self):
+        for rol in ('admin', 'vendedor', 'cliente'):
+            self.entrar(rol)
+            for url in self.paginas(rol):
+                with self.subTest(rol=rol, url=url):
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertRegex(self.menu(response), self.FORM_LOGOUT)
+
+    def test_el_menu_depende_del_rol(self):
+        #             catálogo  proveedores  reportes  admin   texto ventas
+        esperado = {
+            'admin':    (True,  True,  True,  True,  'Ventas'),
+            'vendedor': (True,  True,  False, False, 'Ventas'),
+            'cliente':  (True,  False, False, False, 'Mis compras'),
+        }
+        for rol, (catalogo, proveedores, reportes, admin, ventas) in esperado.items():
+            with self.subTest(rol=rol):
+                self.entrar(rol)
+                menu = self.menu(self.client.get(reverse('dashboard')))
+                self.assertEqual(f'href="{reverse("lista_productos")}"' in menu, catalogo)
+                self.assertEqual(f'href="{reverse("lista_proveedores")}"' in menu, proveedores)
+                self.assertEqual(f'href="{reverse("reportes")}"' in menu, reportes)
+                self.assertEqual(f'href="{reverse("admin:index")}"' in menu, admin)
+                self.assertIn(f'>{ventas}</a>', menu)
+                self.assertIn(f'menu_{rol}', menu)
+
+    def test_anonimo_ve_entrar_y_registrarse(self):
+        menu = self.menu(self.client.get(reverse('login')))
+        self.assertIn(f'href="{reverse("login")}"', menu)
+        self.assertIn(f'href="{reverse("register")}"', menu)
+        self.assertNotIn('nav-logout', menu)
+        self.assertNotIn('href="/admin/"', menu)

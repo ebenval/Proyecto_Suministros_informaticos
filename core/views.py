@@ -71,8 +71,12 @@ def register_view(request):
     return render(request, 'core/register.html', {'form': form})
 
 
+@require_POST
 def logout_view(request):
-    """Vista de logout."""
+    """
+    Cierra la sesión. Solo por POST con CSRF (M-11): con GET, cualquier web
+    podía desconectar al usuario con un simple <img src="/logout/">.
+    """
     logout(request)
     messages.success(request, 'Sesión cerrada exitosamente')
     return redirect('login')

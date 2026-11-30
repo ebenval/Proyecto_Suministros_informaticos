@@ -50,6 +50,34 @@ header nav a:hover {
     color: #3498db;
 }
 
+header nav ul {
+    align-items: center;
+}
+
+.nav-usuario {
+    color: #bdc3c7;
+    font-size: 0.9rem;
+}
+
+.nav-logout {
+    margin: 0;
+}
+
+.nav-logout button {
+    background: none;
+    border: 1px solid #bdc3c7;
+    border-radius: 4px;
+    color: white;
+    cursor: pointer;
+    font: inherit;
+    padding: 0.3rem 0.8rem;
+}
+
+.nav-logout button:hover {
+    border-color: #3498db;
+    color: #3498db;
+}
+
 /* Main content */
 .container {
     max-width: 1200px;
