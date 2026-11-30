@@ -9,7 +9,9 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.views.decorators.http import require_POST
 from django.db import transaction
+from django.core.paginator import Paginator
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum, Q
+from django.db.models.functions import TruncMonth
 from django.http import JsonResponse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -21,6 +23,18 @@ from .forms import (
     LoginForm, RegisterForm, ProveedorForm, ProductoForm,
     VentaForm, CompraProveedorForm, VentaClienteForm
 )
+
+
+ELEMENTOS_POR_PAGINA = 25  # B-03
+
+
+def _paginar(request, queryset):
+    """
+    Página pedida en ?page=N (B-03). get_page() tolera valores no numéricos
+    (página 1) o fuera de rango (última página). El queryset debe tener un
+    orden total para que las páginas no se solapen.
+    """
+    return Paginator(queryset, ELEMENTOS_POR_PAGINA).get_page(request.GET.get('page'))
 
 
 def index(request):
@@ -141,8 +155,11 @@ def lista_productos(request):
     if mostrar_bajo_stock:
         productos = productos.bajo_stock()  # M-04: 90 % del mínimo
     
+    productos = _paginar(request, productos.order_by('nombre', 'pk'))  # B-03
+
     context = {
         'productos': productos,
+        'page_obj': productos,
         'busqueda': busqueda,
         'categoria': categoria,
         'categorias': Producto.CATEGORIAS,         # B-10: todas, incluida 'otros'
@@ -216,8 +233,11 @@ def lista_proveedores(request):
             Q(email__icontains=busqueda)
         )
     
+    proveedores = _paginar(request, proveedores.order_by('nombre_empresa', 'pk'))  # B-03
+
     context = {
         'proveedores': proveedores,
+        'page_obj': proveedores,
         'busqueda': busqueda,
     }
     return render(request, 'core/proveedores/lista.html', context)
@@ -269,9 +289,14 @@ def lista_ventas(request):
     estado = request.GET.get('estado', '')
     if estado:
         ventas = ventas.filter(estado=estado)
-    
+
+    # B-03: producto y cliente en la misma consulta (antes, 2 consultas por
+    # fila) y 25 ventas por página.
+    ventas = _paginar(request, ventas.select_related('producto', 'cliente').order_by('-fecha_venta', '-pk'))
+
     context = {
         'ventas': ventas,
+        'page_obj': ventas,
         'estado': estado,
     }
     return render(request, 'core/ventas/lista.html', context)
@@ -281,54 +306,39 @@ def lista_ventas(request):
 
 def _obtener_datos_evolucion_mensual():
     """
-    Función auxiliar que calcula las ventas y compras de los últimos 12 meses.
-    
-    Explicación del proceso:
-    1. Calculamos el mes actual y retrocedemos 11 meses para cubrir 12 meses en total.
-    2. Para cada mes, consultamos la BD con filter() usando __year y __month.
-    3. Devolvemos listas de etiquetas y datos listos para Chart.js.
-    
-    Usamos una función auxiliar (_) para mantener la vista reportes() limpia
-    y poder reutilizar esta lógica si la necesitamos en otro sitio.
+    Unidades vendidas (ventas completadas) y compradas (compras recibidas) en
+    los últimos 12 meses, incluido el actual, para la gráfica de reportes.
+
+    B-03: una consulta por serie agrupada por mes con TruncMonth (antes, 2
+    consultas por mes: 24). TruncMonth y localdate() usan la zona de Django
+    (Europe/Madrid, B-11): una venta del día 1 a las 00:30 cuenta en ese mes.
     """
-    hoy = timezone.localdate()  # misma zona que los filtros __year/__month
-    etiquetas = []   # Nombres de los meses para el eje X: ["Jun 2024", "Jul 2024"...]
-    datos_ventas = []    # Unidades vendidas por mes
-    datos_compras = []   # Unidades compradas por mes
-
-    # Iteramos los últimos 12 meses empezando por el más antiguo
+    hoy = timezone.localdate()
+    meses = []  # [(año, mes), ...] del más antiguo al actual
     for i in range(11, -1, -1):
-        # Calculamos el mes correspondiente restando 'i' meses al mes actual
-        # timedelta no soporta meses directamente, así que usamos replace() con aritmética
-        mes = hoy.month - i
-        anio = hoy.year
-        # Si mes es 0 o negativo, retrocedemos un año y ajustamos el mes
+        mes, anio = hoy.month - i, hoy.year
         while mes <= 0:
-            mes += 12
-            anio -= 1
+            mes, anio = mes + 12, anio - 1
+        meses.append((anio, mes))
+    desde = timezone.make_aware(datetime.datetime(meses[0][0], meses[0][1], 1))
 
-        # Creamos la etiqueta del eje X con el nombre del mes abreviado
-        fecha_ref = datetime.date(anio, mes, 1)
-        # B-11: mes abreviado traducido por Django ("Ene 2025"); strftime usaba
-        # el locale del sistema y daba "Jan 2025".
-        etiquetas.append(date_format(fecha_ref, 'M Y'))
+    def unidades_por_mes(queryset, campo_fecha):
+        filas = (
+            queryset.filter(**{f'{campo_fecha}__gte': desde})
+            .annotate(mes=TruncMonth(campo_fecha))
+            .values('mes')
+            .annotate(total=Sum('cantidad'))
+            .order_by()  # sin el ordering del modelo, que rompería la agrupación
+        )
+        return {(f['mes'].year, f['mes'].month): f['total'] for f in filas}
 
-        # Consultamos la BD: sum de cantidades en ese año y mes concretos
-        ventas_mes = Venta.objects.filter(
-            fecha_venta__year=anio,
-            fecha_venta__month=mes,
-            estado='completada'  # Solo ventas completadas, no pendientes ni canceladas
-        ).aggregate(total=Sum('cantidad'))['total'] or 0
+    ventas = unidades_por_mes(Venta.objects.filter(estado='completada'), 'fecha_venta')
+    compras = unidades_por_mes(CompraProveedor.objects.filter(estado='recibida'), 'fecha_compra')
 
-        compras_mes = CompraProveedor.objects.filter(
-            fecha_compra__year=anio,
-            fecha_compra__month=mes,
-            estado='recibida'
-        ).aggregate(total=Sum('cantidad'))['total'] or 0
-
-        datos_ventas.append(int(ventas_mes))
-        datos_compras.append(int(compras_mes))
-
+    # B-11: mes abreviado traducido por Django ("Ene 2025")
+    etiquetas = [date_format(datetime.date(anio, mes, 1), 'M Y') for anio, mes in meses]
+    datos_ventas = [int(ventas.get(m, 0)) for m in meses]
+    datos_compras = [int(compras.get(m, 0)) for m in meses]
     return etiquetas, datos_ventas, datos_compras
 
 
@@ -467,9 +477,9 @@ def detalle_venta(request, pk):
         # get_object_or_404 con cliente=request.user asegura que
         # un cliente no pueda ver ventas de otros usuarios
         # simplemente cambiando el pk en la URL.
-        venta = get_object_or_404(Venta, pk=pk, cliente=request.user)
+        venta = get_object_or_404(Venta.objects.select_related('producto', 'cliente'), pk=pk, cliente=request.user)
     else:
-        venta = get_object_or_404(Venta, pk=pk)
+        venta = get_object_or_404(Venta.objects.select_related('producto', 'cliente'), pk=pk)
  
     context = {
         'venta': venta,

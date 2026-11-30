@@ -10,6 +10,8 @@ from pathlib import Path
 
 from django.conf import settings
 from django.test import SimpleTestCase, override_settings
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import clear_url_caches
 from django.utils import timezone
 
@@ -1933,3 +1935,118 @@ class TestConfirmacionDataConfirm(_EstadosVentaMixin, TestCase):
         self.assertNotIn('console.log', js)
         self.como('est_vendedor')
         self.assertContains(self.client.get(self.detalle), '/static/core/js/main.js')
+
+
+# ===========================================================================
+# PR-10 — Rendimiento
+# ===========================================================================
+
+def poblar_volumen(n, prefijo='vol'):
+    """n productos, n ventas (de los 3 estados) y n compras recibidas,
+    repartidos entre n/10 proveedores y n/10 clientes."""
+    proveedores = [crear_proveedor(cif=f'{prefijo[:1].upper()}{n:03d}{i:05d}') for i in range(max(1, n // 10))]
+    productos = [crear_producto(proveedores[i % len(proveedores)], referencia=f'{prefijo}-{n}-{i}',
+                                stock_actual=5 + i % 20) for i in range(n)]
+    clientes = [crear_usuario(f'{prefijo}_cli_{n}_{i}', 'cliente') for i in range(max(1, n // 10))]
+    Venta.objects.bulk_create(
+        Venta(numero_venta=f'{prefijo}-V-{n}-{i}', cliente=clientes[i % len(clientes)],
+              producto=productos[i], cantidad=1 + i % 3, precio_unitario=Decimal('10'),
+              estado=('completada', 'pendiente', 'cancelada')[i % 3])
+        for i in range(n))
+    CompraProveedor.objects.bulk_create(
+        CompraProveedor(numero_factura=f'{prefijo}-F-{n}-{i}', proveedor=productos[i].proveedor,
+                        producto=productos[i], cantidad=5, precio_unitario=Decimal('5'), estado='recibida')
+        for i in range(n))
+    return productos, proveedores, clientes
+
+
+class TestB03NumeroDeConsultas(TestCase):
+    """
+    B-03: /ventas/ hacía 2 consultas por venta (producto y cliente de cada fila:
+    104 con 50 ventas) y /reportes/ 24 en el bucle mensual (30 en total).
+    Estos tests fijan cuántas consultas hace cada vista y comprueban que es el
+    mismo número con 5 y con 50 elementos: si una vista vuelve a crecer con
+    los datos, fallan.
+
+    Las 3 primeras consultas de cada petición son siempre la sesión, el
+    usuario y su rol (requiere_rol).
+    """
+
+    CONSULTAS = {
+        ('admin', 'dashboard'): 8,
+        ('admin', 'lista_productos'): 5,
+        ('admin', 'detalle_producto'): 5,
+        ('admin', 'lista_proveedores'): 5,
+        ('admin', 'detalle_proveedor'): 6,
+        ('admin', 'lista_ventas'): 5,
+        ('admin', 'detalle_venta'): 4,
+        ('admin', 'reportes'): 8,
+        ('vendedor', 'dashboard'): 8,
+        ('vendedor', 'lista_ventas'): 5,
+        ('vendedor', 'lista_proveedores'): 5,
+        ('cliente', 'dashboard'): 4,
+        ('cliente', 'lista_productos'): 5,
+        ('cliente', 'lista_ventas'): 5,
+        ('cliente', 'crear_venta'): 5,
+    }
+
+    def medir(self, n):
+        productos, proveedores, clientes = poblar_volumen(n)
+        usuarios = {'admin': crear_usuario(f'b03_admin_{n}', 'admin'),
+                    'vendedor': crear_usuario(f'b03_vend_{n}', 'vendedor'),
+                    'cliente': clientes[0]}
+        args = {'detalle_producto': [productos[0].pk], 'detalle_proveedor': [proveedores[0].pk],
+                'detalle_venta': [Venta.objects.filter(cliente=clientes[0]).first().pk]}
+        medidas = {}
+        for (rol, vista) in self.CONSULTAS:
+            self.client.force_login(usuarios[rol])
+            with CaptureQueriesContext(connection) as ctx:
+                response = self.client.get(reverse(vista, args=args.get(vista, [])))
+            self.assertEqual(response.status_code, 200, (rol, vista))
+            medidas[(rol, vista)] = len(ctx.captured_queries)
+        return medidas
+
+    def test_consultas_fijas_e_independientes_del_volumen(self):
+        con_5, con_50 = self.medir(5), self.medir(50)
+        for clave, esperado in self.CONSULTAS.items():
+            with self.subTest(vista=clave):
+                self.assertEqual((con_5[clave], con_50[clave]), (esperado, esperado))
+
+
+class TestB03Paginacion(TestCase):
+    """B-03: los listados no tenían paginación (todas las filas en una página)."""
+
+    def setUp(self):
+        self.productos, self.proveedores, _ = poblar_volumen(60, prefijo='pag')
+        self.client.force_login(crear_usuario('pag_admin', 'admin'))
+
+    def filas(self, response, nombre):
+        return len(list(response.context[nombre]))
+
+    def test_listados_de_25_en_25(self):
+        for vista, nombre, total in (('lista_ventas', 'ventas', 60), ('lista_productos', 'productos', 60)):
+            with self.subTest(vista=vista):
+                url = reverse(vista)
+                self.assertEqual(self.filas(self.client.get(url), nombre), 25)
+                self.assertEqual(self.filas(self.client.get(url, {'page': 2}), nombre), 25)
+                ultima = self.client.get(url, {'page': 3})
+                self.assertEqual(self.filas(ultima, nombre), total - 50)
+                self.assertContains(ultima, 'Página 3 de 3')
+
+    def test_pagina_fuera_de_rango_o_no_numerica(self):
+        url = reverse('lista_ventas')
+        self.assertContains(self.client.get(url, {'page': 999}), 'Página 3 de 3')
+        self.assertContains(self.client.get(url, {'page': 'abc'}), 'Página 1 de 3')
+
+    def test_los_enlaces_conservan_los_filtros(self):
+        response = self.client.get(reverse('lista_ventas'), {'estado': 'completada'})  # 20 completadas
+        self.assertEqual(self.filas(response, 'ventas'), 20)
+        self.assertNotContains(response, 'Página 1 de')  # una sola página: sin paginador
+        response = self.client.get(reverse('lista_productos'), {'categoria': 'hardware', 'page': 1})
+        html = response.content.decode()
+        self.assertIn('href="?categoria=hardware&amp;page=2"', html)
+
+    def test_proveedores_tambien_paginados(self):
+        poblar_volumen(300, prefijo='prov')  # 30 proveedores más (36 en total)
+        response = self.client.get(reverse('lista_proveedores'), {'page': 2})
+        self.assertEqual(self.filas(response, 'proveedores'), Proveedor.objects.filter(activo=True).count() - 25)

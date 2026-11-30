@@ -70,6 +70,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        {% include 'core/_paginacion.html' %}
  
         {% if user.role.role != 'cliente' %}
             <div style="margin-top:1.5rem; background:#f8f9fa; padding:1rem 1.5rem; border-radius:8px;">

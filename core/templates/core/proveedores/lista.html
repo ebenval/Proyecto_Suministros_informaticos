@@ -64,6 +64,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        {% include 'core/_paginacion.html' %}
     {% else %}
         <p style="text-align:center; color:#7f8c8d; margin-top:3rem;">
             No se encontraron proveedores{% if busqueda %} para "<strong>{{ busqueda }}</strong>"{% endif %}.

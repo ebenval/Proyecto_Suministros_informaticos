@@ -252,6 +252,11 @@ def lista_proveedores(request):
 - Top 10 productos más vendidos, ordenados por **unidades** de ventas completadas
 - Ventas agrupadas por categoría (solo completadas): unidades e ingresos netos sin IVA (`cantidad × precio_unitario − descuento de la venta`)
 
+### Rendimiento y paginación
+
+- Los listados de productos, proveedores y ventas muestran **25 elementos por página**; los enlaces de paginación conservan los filtros (búsqueda, categoría, estado). Una página inexistente muestra la última y un valor no numérico, la primera.
+- El número de consultas SQL de cada vista no depende del volumen de datos: `/ventas/` trae producto y cliente con `select_related` (antes, 2 consultas por fila: 104 con 50 ventas) y la gráfica de reportes agrupa por mes con `TruncMonth` (2 consultas en vez de 24). `TestB03NumeroDeConsultas` fija el número de consultas de cada vista y rol, medido con 5 y con 50 elementos, para que no vuelva a crecer.
+
 ### 7. Alertas de Stock
 
 ```python

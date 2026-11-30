@@ -181,6 +181,24 @@ main a:hover {
     background: #229954;
 }
 
+/* Paginación (B-03) */
+.paginacion {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    justify-content: center;
+    margin: 1.5rem 0;
+}
+
+.paginacion a {
+    color: #3498db;
+    text-decoration: none;
+}
+
+.paginacion-actual {
+    color: #7f8c8d;
+}
+
 .btn-separado {
     margin-top: 0.5rem;
 }
