@@ -94,7 +94,8 @@ def dashboard(request):
             'total_productos': Producto.objects.count(),
             'total_proveedores': Proveedor.objects.count(),
             'productos_bajo_stock': Producto.objects.bajo_stock().count(),
-            'ventas_totales': Venta.objects.aggregate(Sum('cantidad'))['cantidad__sum'] or 0,
+            # M-05: solo unidades de ventas completadas (sin pendientes ni canceladas)
+            'ventas_totales': Venta.objects.filter(estado='completada').aggregate(Sum('cantidad'))['cantidad__sum'] or 0,
             'compras_totales': CompraProveedor.objects.filter(estado='recibida').aggregate(Sum('cantidad'))['cantidad__sum'] or 0,
         })
     elif rol == 'vendedor':

@@ -991,3 +991,19 @@ class TestM04CriterioUnicoDeStockBajo(TestCase):
         self.client.force_login(crear_usuario('m04_admin', 'admin'))
         response = self.client.get(reverse('reportes'))
         self.assertEqual(self.refs(response.context['productos_bajo_stock']), self.esperado)
+
+
+class TestM05DashboardSoloVentasCompletadas(TestCase):
+    """M-05: "Total unidades vendidas" sumaba también pendientes y canceladas."""
+
+    def test_solo_cuentan_las_completadas(self):
+        producto = crear_producto(crear_proveedor())
+        cliente = crear_usuario('m05_cli', 'cliente')
+        for numero, cantidad, estado in (('V1', 3, 'completada'), ('V2', 2, 'pendiente'), ('V3', 7, 'cancelada')):
+            Venta.objects.create(numero_venta=numero, cliente=cliente, producto=producto,
+                                 cantidad=cantidad, precio_unitario=producto.precio_venta, estado=estado)
+        self.client.force_login(crear_usuario('m05_admin', 'admin'))
+        response = self.client.get(reverse('dashboard'))
+        self.assertEqual(response.context['ventas_totales'], 3)
+        self.assertContains(response, '<h3>3</h3>', html=True)
+        self.assertContains(response, 'Unidades Vendidas (completadas)')
