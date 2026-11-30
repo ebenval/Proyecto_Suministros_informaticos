@@ -373,14 +373,14 @@ Se trabajará en `auditoria/2026-11`, con **un commit por hallazgo** y un test q
 | **PR-1 Seguridad de configuración** (Crítica/Alta) | C-01 `MEDIA_URL`/`MEDIA_ROOT`; A-04 settings desde el entorno con dotenv, `.env.example`, `SECURE_*` según el entorno, rotar la `SECRET_KEY` | Con `override_settings(DEBUG=True)` y las URLs recargadas: `GET /mysite/settings.py` → 404 y `GET /media/...` → servido. Test de que `Producto.imagen.storage.location == BASE_DIR/'media'`. Test de que `SECRET_KEY` y `DEBUG` se leen del entorno |
 | **PR-2 Compra robusta** (Crítica/Alta) | C-02 validación de stock + `transaction.atomic` + `update` condicionado; A-02 `numero_venta` único; A-03 `@requiere_rol('cliente')` | Stock insuficiente → error de formulario, 0 ventas y stock intacto. Compra válida → stock descontado y venta creada. Dos compras con `timezone.now` congelado → 2 ventas. Admin, vendedor y usuario sin rol → denegados. Producto inactivo → error de formulario |
 | **PR-3 Detalle de venta** (Alta) | A-01 quitar `\|sub` y añadir `Venta.importe_iva()`; enlace desde la lista | Dueño → 200 con el total correcto; otro cliente → 404; admin/vendedor → 200; test unitario de `importe_iva()` |
-| **PR-4 Datos de demo** (Alta) | A-06 `update_or_create` del rol; B-12 ventana de 12 meses | `call_command('poblar_bd')` dos veces + `--limpiar` → el admin conserva el rol `admin`; meses sembrados = meses de la gráfica |
-| **PR-5 Control de acceso centralizado** (Media) | M-01 aplicar `requiere_rol` en las 7 vistas; M-07 política para usuarios sin rol; B-09 dashboard del vendedor | Tests del decorador con `RequestFactory` (un rol, varios roles, sin rol); matriz rol × URL parametrizada con `subTest` que reproduzca §3.2 |
-| **PR-6 Cálculos de negocio** (Media) | M-02 `facturacion_total` (corregir tests.py:226); M-03 pasarla al contexto; M-04 QuerySet `bajo_stock()` único; M-05 dashboard sin canceladas; M-06 ingresos y más vendidos por unidades completadas | 5×50 → 250 (o con dto. e IVA, según se decida); la ficha muestra el importe; casos 30/100 y 8/2 coherentes en dashboard, lista y reportes; las canceladas no suman; ranking por unidades |
-| **PR-7 Estados de venta** (Alta, **requiere decisión**) | A-05 acción completar/cancelar y devolución de stock | Completar → aparece en la gráfica; cancelar → stock restaurado; un cliente no puede cambiar el estado |
-| **PR-8 Validación de formularios** (Media) | M-08 precios ≥ 0 y venta ≥ compra (con migración); M-09 tamaño y tipo de imagen | Precio negativo → inválido; venta < compra → inválido o aviso; imagen de 3 MB → inválida; PNG pequeño → válido |
+| **PR-4 Datos de demo** (Alta) | A-06 `update_or_create` del rol; B-12 ventana de 12 meses; **S-05** contraseñas de demo que cumplan `AUTH_PASSWORD_VALIDATORS` + **B-07** aviso en README/DOCUMENTACION | `call_command('poblar_bd')` dos veces + `--limpiar` → el admin conserva el rol `admin`; meses sembrados = meses de la gráfica; cada contraseña de demo pasa `validate_password()` y permite iniciar sesión |
+| **PR-5 Control de acceso y autenticación** (Media) | M-01 aplicar `requiere_rol` en las 7 vistas; M-07 política para usuarios sin rol; B-09 dashboard del vendedor; **S-01** `django-axes` (bloqueo de 15 min tras 5 fallos en `/login/` y `/admin/login/`) | Tests del decorador con `RequestFactory` (un rol, varios roles, sin rol); matriz rol × URL parametrizada con `subTest` que reproduzca §3.2; 5 fallos → bloqueo aunque la contraseña sea correcta, en `/login/` y en `/admin/login/`; pasados 15 min vuelve a permitir el acceso |
+| **PR-6 Cálculos de negocio** (Media) | M-02 `facturacion_total` (corregir tests.py:226); M-03 pasarla al contexto; M-04 QuerySet `bajo_stock()` único; M-05 dashboard sin canceladas; M-06 ingresos y más vendidos por unidades completadas; B-01 `Producto.iva` y `Venta.iva_aplicado` (decisión 3) | 5×50 → 250 (o con dto. e IVA, según se decida); la ficha muestra el importe; casos 30/100 y 8/2 coherentes en dashboard, lista y reportes; las canceladas no suman; ranking por unidades |
+| **PR-7 Estados de venta** (Alta, decisión 1 de §7) | A-05 acción completar/cancelar y devolución de stock | Completar → aparece en la gráfica; cancelar → stock restaurado; un cliente no puede cambiar el estado |
+| **PR-8 Validación de formularios** (Media) | M-08 precios ≥ 0 y aviso si venta < compra; M-09 tamaño y tipo de imagen; **S-04** email único en `RegisterForm` (sin distinguir mayúsculas) | Precio negativo → inválido; venta < compra → aviso (solo admin) sin bloquear; imagen de 3 MB → inválida; PNG pequeño → válido; `Ana@X.com` con `ana@x.com` ya registrado → formulario inválido |
 | **PR-9 Sesión y plantillas** (Media/Baja) | M-11 logout por POST + navegación por rol en `base.html`; B-08 mensajes en la base; B-02 `json_script`; B-10 arreglos de la interfaz; B-11 idioma y zona horaria | `GET /logout/` → 405 y POST → 302; el dashboard muestra el mensaje de permiso denegado; reportes contiene `<script type="application/json">` |
 | **PR-10 Rendimiento** (Baja) | B-03 `select_related`, `TruncMonth`, paginación; B-04 navegación de inactivos | `assertNumQueries` constante en `/ventas/` (con 5 y con 50 ventas) y en `/reportes/`; página 2 del listado |
-| **PR-11 Limpieza y documentación** | B-05, B-06 código muerto; M-10 versiones fijadas; B-01 (si se decide); B-07 aviso de credenciales; actualizar DOCUMENTACION.md y README.md (D-01…D-18) | Ninguno nuevo (la suite completa en verde y `check --deploy` sin avisos con la configuración de producción) |
+| **PR-11 Limpieza y documentación** | B-05, B-06 código muerto; M-10 versiones fijadas; actualizar DOCUMENTACION.md y README.md (D-01…D-18) | Ninguno nuevo (la suite completa en verde y `check --deploy` sin avisos con la configuración de producción) |
 
 ---
 
@@ -388,7 +388,7 @@ Se trabajará en `auditoria/2026-11`, con **un commit por hallazgo** y un test q
 
 | PR | Contenido (commits) | Tests que añadirá |
 |----|---------------------|-------------------|
-| **PR-12 Endurecimiento de autenticación** (Media) | S-01 limitar los intentos en `/login/` y `/admin/login/` (`django-axes`); S-04 email único en el registro | 5 fallos → bloqueo (403/429) aunque la contraseña sea correcta; tras el `cooloff`, vuelve a permitir el acceso; email duplicado → formulario inválido |
+| *(reubicados el 2026-11-30: S-01 → PR-5, S-04 → PR-8, S-05 y B-07 → PR-4; B-01 → PR-6 por la decisión 3 de §7. Se elimina el antiguo PR-12)* | | |
 | *(S-02 dentro de PR-9; S-03 dentro de PR-1)* | S-02 CSP con el middleware nativo `django.middleware.csp` + SRI o Chart.js servido en local; S-03 cookies y sesión | La cabecera `Content-Security-Policy` está presente; `<script>` con `integrity`; flags de las cookies en producción |
 
 ## 7. Decisiones del responsable (recibidas el 2026-11-30)
@@ -398,6 +398,14 @@ Se trabajará en `auditoria/2026-11`, con **un commit por hallazgo** y un test q
 3. **IVA de venta (B-01):** nuevo campo `Producto.iva` (por defecto 21) y `Venta.iva_aplicado`, que se guarda al crear la venta. Migración con valor por defecto para los datos existentes.
 4. **Usuarios sin rol (M-07):** señal `post_save` en `User` que crea el `UserRole` (`admin` si `is_superuser`; si no, `cliente`), migración de datos para los usuarios existentes y arreglo de `poblar_bd --limpiar`.
 5. **`precio_venta < precio_compra` (M-08):** aviso sin bloquear (warning en el formulario y en el detalle, visible solo para el admin).
+
+Decisiones adicionales (2026-11-30, antes de PR-2):
+
+6. **S-01:** `django-axes`, bloqueo de 15 min tras 5 intentos fallidos, en `/login/` y `/admin/`.
+7. **S-04:** email único en `RegisterForm`, sin distinguir mayúsculas.
+8. **S-05:** contraseñas de demo de `poblar_bd` que cumplan `AUTH_PASSWORD_VALIDATORS`; actualizar README y DOCUMENTACION.
+9. **S-02:** CSP y SRI de Chart.js en el PR que encaje (PR-9).
+10. `.env` local generado con una `SECRET_KEY` nueva (no versionado).
 
 ---
 
@@ -498,11 +506,11 @@ Se trabajará en `auditoria/2026-11`, con **un commit por hallazgo** y un test q
 
 | ID | Sev. | Archivo:línea | Hallazgo | Corrección propuesta | Test |
 |----|------|---------------|----------|----------------------|------|
-| **S-01** | Media | [core/views.py:31-48](core/views.py#L31-L48), `/admin/login/` | Sin límite de intentos ni bloqueo: se pueden probar contraseñas sin restricción | `django-axes` (`AXES_FAILURE_LIMIT=5`, `AXES_COOLOFF_TIME=1h`, bloqueo por usuario + IP) o `django-ratelimit` en `login_view` | ❌ |
+| **S-01** | Media | [core/views.py:31-48](core/views.py#L31-L48), `/admin/login/` | Sin límite de intentos ni bloqueo: se pueden probar contraseñas sin restricción | `django-axes` (`AXES_FAILURE_LIMIT=5`, `AXES_COOLOFF_TIME=15 min`) en `/login/` y `/admin/login/` (decidido el 2026-11-30; PR-5) | ❌ |
 | **S-02** | Baja | [reportes.html:95](core/templates/core/reportes.html#L95), [settings.py:43-51](mysite/settings.py#L43-L51) | Sin CSP y script de terceros sin SRI: si el CDN queda comprometido, se ejecuta su código en la página de reportes (que solo ve el admin) | Activar `ContentSecurityPolicyMiddleware` con `script-src 'self' cdn.jsdelivr.net` y nonces para los `<script>` en línea; añadir `integrity` + `crossorigin`, o servir Chart.js desde `static/` | ❌ |
 | **S-03** | Baja | [mysite/settings.py](mysite/settings.py) | Cookies sin `Secure`, sesión de 14 días, sin HSTS ni redirección a SSL (W004/W008/W012/W016) | En producción (`DEBUG=False` desde el entorno): `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS`; reducir `SESSION_COOKIE_AGE` (por ejemplo, 8 h) | ❌ |
-| **S-04** | Baja | [core/forms.py:29-58](core/forms.py#L29-L58) | El registro admite emails duplicados (permite suplantar el contacto y complica una futura recuperación de contraseña) | `clean_email()` con `User.objects.filter(email__iexact=...)` | ❌ |
-| **S-05** | Baja | [poblar_bd.py:121](core/management/commands/poblar_bd.py#L121) | El superusuario de demo usa `admin123`, que el propio `CommonPasswordValidator` rechaza. Se combina con S-01 | Leer las contraseñas de demo del entorno o generarlas y mostrarlas; avisar en el README (B-07) | ❌ |
+| **S-04** | Baja | [core/forms.py:29-58](core/forms.py#L29-L58) | El registro admite emails duplicados (permite suplantar el contacto y complica una futura recuperación de contraseña) | `clean_email()` con `User.objects.filter(email__iexact=...)` (decidido el 2026-11-30; PR-8) | ❌ |
+| **S-05** | Baja | [poblar_bd.py:121](core/management/commands/poblar_bd.py#L121) | El superusuario de demo usa `admin123`, que el propio `CommonPasswordValidator` rechaza. Se combina con S-01 | Contraseñas de demo que cumplan `AUTH_PASSWORD_VALIDATORS` y aviso en README/DOCUMENTACION (decidido el 2026-11-30; PR-4) | ❌ |
 
 ### 9.3 `bandit -r core mysite -x core/tests.py` (bandit 1.9.4, venv aislado)
 
