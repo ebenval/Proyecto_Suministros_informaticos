@@ -2112,3 +2112,20 @@ class TestB04ProductosInactivos(TestCase):
         response = self.client.get(reverse('lista_productos'), {'inactivos': 'on'})
         self.assertEqual({p.numero_referencia for p in response.context['productos']}, {'ACTIVO'})
         self.assertNotContains(response, 'name="inactivos"')
+
+
+class TestFaviconLocal(TestCase):
+    """Sin favicon, cada página provocaba un GET /favicon.ico → 404 en la consola."""
+
+    def test_las_paginas_enlazan_el_favicon_local(self):
+        from django.contrib.staticfiles import finders
+        from django.templatetags.static import static
+        self.assertIsNotNone(finders.find('core/img/favicon.svg'))
+        response = self.client.get(reverse('login'))
+        self.assertContains(response, f'<link rel="icon" href="{static("core/img/favicon.svg")}" type="image/svg+xml">')
+
+    def test_favicon_ico_redirige_al_icono(self):
+        """Para las páginas que no usan base.html (admin de Django) y los navegadores que lo piden directamente."""
+        from django.templatetags.static import static
+        response = self.client.get('/favicon.ico')
+        self.assertRedirects(response, static('core/img/favicon.svg'), status_code=301, fetch_redirect_response=False)

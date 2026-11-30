@@ -5,11 +5,15 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from django.templatetags.static import static as url_estatica
+from django.views.generic import RedirectView
 from core import views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', views.index, name='index'),
+    # Favicon para las páginas que no usan base.html (p. ej. /admin/) y los navegadores que lo piden directamente
+    path('favicon.ico', RedirectView.as_view(url=url_estatica('core/img/favicon.svg'), permanent=True)),
     path('login/', views.login_view, name='login'),
     path('register/', views.register_view, name='register'),
     path('logout/', views.logout_view, name='logout'),
