@@ -73,6 +73,7 @@ django_prueba/
 │   │       │   └── form.html           # Formulario crear proveedor
 │   │       └── ventas/
 │   │           ├── lista.html          # Historial de ventas/compras
+│   │           ├── detalle.html        # Detalle de una venta con desglose de IVA
 │   │           └── crear.html          # Formulario de compra para clientes
 │   └── static/
 │       └── core/
@@ -166,7 +167,7 @@ Métodos destacados:
 | descuento_aplicado | DecimalField | % descuento |
 | estado | CharField | pendiente / completada / cancelada |
 
-Métodos de cálculo: `total_bruto()`, `total_descuento()`, `total_neto()`, `total_con_iva()`
+Métodos de cálculo: `total_bruto()`, `total_descuento()`, `total_neto()`, `importe_iva()`, `total_con_iva()`
 
 #### CompraProveedor
 Igual que Venta pero orientado a compras a proveedores. Incluye `fecha_recepcion` para registrar cuándo llegó el pedido.
@@ -222,7 +223,7 @@ def lista_proveedores(request):
   1. Cliente pulsa **Comprar** en el catálogo
   2. Selecciona cantidad. Al enviar, el formulario rechaza cantidades mayores que el stock ("Stock insuficiente: solo quedan N unidades") y productos inactivos
   3. Dentro de una transacción, el sistema descuenta el stock con un `UPDATE` condicionado (`stock_actual >= cantidad`) y crea la venta en estado `pendiente` con el precio del catálogo. Si otro cliente agotó el stock entre la validación y el guardado, no se crea la venta y se muestra el mismo error
-- Historial de ventas filtrable por estado
+- Historial de ventas filtrable por estado; el número de venta enlaza a su **detalle** (desglose de bruto, descuento, neto, IVA y total)
 - Admin y vendedor ven todas las ventas; cliente solo las suyas
 
 ### 6. Reportes y Gráficas

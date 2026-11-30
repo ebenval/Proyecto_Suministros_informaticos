@@ -48,7 +48,7 @@
             <tbody>
                 {% for venta in ventas %}
                     <tr>
-                        <td style="font-weight:500; color:#2c3e50;">{{ venta.numero_venta }}</td>
+                        <td style="font-weight:500;"><a href="{% url 'detalle_venta' venta.pk %}" style="color:#2c3e50;">{{ venta.numero_venta }}</a></td>
                         <td>
                             <a href="{% url 'detalle_producto' venta.producto.pk %}" style="color:#3498db;">
                                 {{ venta.producto.nombre }}

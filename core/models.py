@@ -189,9 +189,12 @@ class Venta(TimeStampedModel):
     def total_neto(self):
         return self.total_bruto() - self.total_descuento()
     
+    def importe_iva(self):
+        """Cuota de IVA de la venta (sobre el total neto)."""
+        return (self.total_neto() * self.producto.proveedor.iva) / 100
+
     def total_con_iva(self):
-        iva = (self.total_neto() * self.producto.proveedor.iva) / 100
-        return self.total_neto() + iva
+        return self.total_neto() + self.importe_iva()
     
     def __str__(self):
         return f"Venta {self.numero_venta} - {self.producto.nombre}"

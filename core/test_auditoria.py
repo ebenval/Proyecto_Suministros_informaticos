@@ -288,3 +288,63 @@ class TestA03SoloClientesCompran(_CompraMixin, TestCase):
         response = self.client.get(reverse('crear_venta'))
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response.url.startswith(reverse('login')))
+
+
+# ===========================================================================
+# PR-3 — Detalle de venta
+# ===========================================================================
+
+from decimal import Decimal
+
+from django.utils.formats import number_format
+
+
+class TestA01DetalleVenta(TestCase):
+    """A-01: detalle.html usaba el filtro inexistente |sub → 500 siempre."""
+
+    PASSWORD = 'detalle1234Test'
+
+    def setUp(self):
+        proveedor = crear_proveedor()  # IVA 21 %
+        producto = crear_producto(proveedor)
+        self.duenio = crear_usuario('duenio', 'cliente', self.PASSWORD)
+        crear_usuario('otro_cliente', 'cliente', self.PASSWORD)
+        crear_usuario('det_admin', 'admin', self.PASSWORD)
+        crear_usuario('det_vendedor', 'vendedor', self.PASSWORD)
+        self.venta = Venta.objects.create(
+            numero_venta='VEN-DET-001', cliente=self.duenio, producto=producto,
+            cantidad=2, precio_unitario=Decimal('80.00'),
+        )
+        self.url = reverse('detalle_venta', args=[self.venta.pk])
+
+    def ver(self, usuario):
+        self.client.login(username=usuario, password=self.PASSWORD)
+        return self.client.get(self.url)
+
+    def test_importe_iva(self):
+        self.assertEqual(self.venta.importe_iva(), Decimal('33.60'))
+        self.assertEqual(self.venta.total_neto() + self.venta.importe_iva(), self.venta.total_con_iva())
+
+    def test_duenio_ve_su_venta_con_totales(self):
+        response = self.ver('duenio')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'VEN-DET-001')
+        self.assertContains(response, number_format(Decimal('33.60'), 2))   # IVA
+        self.assertContains(response, number_format(Decimal('193.60'), 2))  # total
+
+    def test_otro_cliente_recibe_404(self):
+        self.assertEqual(self.ver('otro_cliente').status_code, 404)
+
+    def test_admin_y_vendedor_ven_cualquier_venta(self):
+        for usuario in ('det_admin', 'det_vendedor'):
+            with self.subTest(usuario=usuario):
+                self.assertEqual(self.ver(usuario).status_code, 200)
+
+    def test_venta_de_cliente_borrado(self):
+        """cliente es SET_NULL: el detalle no debe romperse."""
+        self.duenio.delete()
+        self.assertEqual(self.ver('det_admin').status_code, 200)
+
+    def test_lista_enlaza_al_detalle(self):
+        self.client.login(username='duenio', password=self.PASSWORD)
+        self.assertContains(self.client.get(reverse('lista_ventas')), f'href="{self.url}"')

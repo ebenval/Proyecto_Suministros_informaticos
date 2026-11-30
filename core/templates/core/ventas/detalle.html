@@ -31,7 +31,7 @@
             <tbody>
                 <tr>
                     <td><strong>Cliente</strong></td>
-                    <td>{{ venta.cliente.username }} ({{ venta.cliente.email }})</td>
+                    <td>{% if venta.cliente %}{{ venta.cliente.username }}{% if venta.cliente.email %} ({{ venta.cliente.email }}){% endif %}{% else %}<em>Cliente eliminado</em>{% endif %}</td>
                 </tr>
                 <tr>
                     <td><strong>Producto</strong></td>
@@ -49,7 +49,7 @@
                 </tr>
                 <tr>
                     <td><strong>Precio unitario</strong></td>
-                    <td>{{ venta.precio_unitario }} €</td>
+                    <td>{{ venta.precio_unitario|floatformat:2 }} €</td>
                 </tr>
                 {% if venta.descuento_aplicado > 0 %}
                     <tr>
@@ -59,25 +59,25 @@
                 {% endif %}
                 <tr>
                     <td><strong>Total bruto</strong></td>
-                    <td><strong>{{ venta.total_bruto }} €</strong></td>
+                    <td><strong>{{ venta.total_bruto|floatformat:2 }} €</strong></td>
                 </tr>
                 {% if venta.descuento_aplicado > 0 %}
                     <tr>
                         <td><strong>Descuento</strong></td>
-                        <td>-{{ venta.total_descuento }} €</td>
+                        <td>-{{ venta.total_descuento|floatformat:2 }} €</td>
                     </tr>
                     <tr>
                         <td><strong>Total neto</strong></td>
-                        <td><strong>{{ venta.total_neto }} €</strong></td>
+                        <td><strong>{{ venta.total_neto|floatformat:2 }} €</strong></td>
                     </tr>
                 {% endif %}
                 <tr>
                     <td><strong>IVA ({{ venta.producto.proveedor.iva }}%)</strong></td>
-                    <td>{{ venta.total_con_iva|sub:venta.total_neto }} €</td>
+                    <td>{{ venta.importe_iva|floatformat:2 }} €</td>
                 </tr>
                 <tr>
                     <td><strong><span style="font-size:1.2rem;">Total con IVA</span></strong></td>
-                    <td><strong style="color:#27ae60; font-size:1.2rem;">{{ venta.total_con_iva }} €</strong></td>
+                    <td><strong style="color:#27ae60; font-size:1.2rem;">{{ venta.total_con_iva|floatformat:2 }} €</strong></td>
                 </tr>
             </tbody>
         </table>
