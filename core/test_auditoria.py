@@ -166,3 +166,75 @@ class TestS03CookiesYHttpsEnProduccion(_SettingsDesdeEntornoMixin, SimpleTestCas
     def test_sesion_caduca_en_8_horas(self):
         s = self.produccion()
         self.assertEqual(s.SESSION_COOKIE_AGE, 8 * 60 * 60)
+
+
+# ===========================================================================
+# PR-2 — Compra robusta
+# ===========================================================================
+
+from unittest import mock
+
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.urls import reverse
+
+from core.models import Producto, Venta
+from core.tests import crear_producto, crear_proveedor, crear_usuario
+
+
+class _CompraMixin:
+    PASSWORD = 'cliente1234Test'
+
+    def setUp(self):
+        self.proveedor = crear_proveedor()
+        self.producto = crear_producto(self.proveedor, stock_actual=5)
+        self.cliente = crear_usuario('comprador', 'cliente', self.PASSWORD)
+
+    def comprar(self, cantidad, producto=None, usuario='comprador'):
+        self.client.login(username=usuario, password=self.PASSWORD)
+        producto = producto or self.producto
+        return self.client.post(reverse('crear_venta'), {'producto': producto.pk, 'cantidad': cantidad})
+
+    def stock(self):
+        return Producto.objects.get(pk=self.producto.pk).stock_actual
+
+
+class TestC02CompraValidaStock(_CompraMixin, TestCase):
+    """C-02: sin validar stock, la compra daba 500 y dejaba una venta huérfana."""
+
+    def test_stock_insuficiente_es_error_de_formulario(self):
+        response = self.comprar(6)
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(response.context['form'], 'cantidad',
+                             'Stock insuficiente: solo quedan 5 unidades.')
+        self.assertEqual(Venta.objects.count(), 0)
+        self.assertEqual(self.stock(), 5)
+
+    def test_compra_valida_descuenta_stock(self):
+        response = self.comprar(2)
+        self.assertRedirects(response, reverse('lista_ventas'))
+        self.assertEqual(self.stock(), 3)
+        venta = Venta.objects.get()
+        self.assertEqual((venta.cliente, venta.cantidad, venta.estado), (self.cliente, 2, 'pendiente'))
+        self.assertEqual(venta.precio_unitario, self.producto.precio_venta)
+
+    def test_se_puede_comprar_todo_el_stock(self):
+        self.assertRedirects(self.comprar(5), reverse('lista_ventas'))
+        self.assertEqual(self.stock(), 0)
+
+    def test_producto_inactivo_es_error_de_formulario(self):
+        Producto.objects.filter(pk=self.producto.pk).update(activo=False)
+        response = self.comprar(1)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('producto', response.context['form'].errors)
+        self.assertEqual(Venta.objects.count(), 0)
+
+    def test_stock_agotado_entre_validacion_y_guardado(self):
+        """Carrera: el formulario validó con stock suficiente, pero otro
+        cliente compró antes de guardar. No debe quedar venta ni 500."""
+        with mock.patch('core.forms.VentaClienteForm.clean', lambda form: form.cleaned_data):
+            response = self.comprar(6)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['form'].errors)
+        self.assertEqual(Venta.objects.count(), 0)
+        self.assertEqual(self.stock(), 5)

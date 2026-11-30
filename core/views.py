@@ -8,7 +8,8 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.views.decorators.http import require_http_methods
-from django.db.models import Sum, Count, Q
+from django.db import transaction
+from django.db.models import F, Sum, Count, Q
 from django.http import JsonResponse
 from django.utils import timezone
 import json                          # NUEVO: para serializar datos a JSON
@@ -380,28 +381,39 @@ def crear_venta(request):
         # Generamos número de venta único con timestamp
         # strftime("%Y%m%d-%H%M%S") → "20250112-143022"
         numero_venta = f"VEN-{timezone.now().strftime('%Y%m%d-%H%M%S')}"
- 
-        # Creamos la venta con los datos calculados por el sistema
-        # El precio lo tomamos del producto — el cliente no lo elige
-        venta = Venta.objects.create(
-            numero_venta=numero_venta,
-            cliente=request.user,       # usuario autenticado actual
-            producto=producto,
-            cantidad=cantidad,
-            precio_unitario=producto.precio_venta,  # precio oficial del catálogo
-            descuento_aplicado=0,       # sin descuento por defecto
-            estado='pendiente',         # toda compra empieza como pendiente
-        )
- 
-        # Descontamos el stock del producto
-        # F() es una expresión de Django ORM que hace la resta
-        # directamente en la BD en una sola operación atómica,
-        # evitando condiciones de carrera si dos clientes compran a la vez.
-        from django.db.models import F
-        Producto.objects.filter(pk=producto.pk).update(
-            stock_actual=F('stock_actual') - cantidad
-        )
- 
+
+        # C-02: el descuento de stock y la venta van juntos o no van.
+        # El UPDATE solo afecta a la fila si todavía queda stock suficiente
+        # (otro cliente pudo comprar entre la validación y este punto);
+        # si no la afecta, no se crea la venta y se informa en el formulario.
+        with transaction.atomic():
+            actualizados = Producto.objects.filter(
+                pk=producto.pk, activo=True, stock_actual__gte=cantidad
+            ).update(stock_actual=F('stock_actual') - cantidad)
+
+            if actualizados:
+                # El precio lo tomamos del producto — el cliente no lo elige
+                venta = Venta.objects.create(
+                    numero_venta=numero_venta,
+                    cliente=request.user,       # usuario autenticado actual
+                    producto=producto,
+                    cantidad=cantidad,
+                    precio_unitario=producto.precio_venta,  # precio oficial del catálogo
+                    descuento_aplicado=0,       # sin descuento por defecto
+                    estado='pendiente',         # toda compra empieza como pendiente
+                )
+
+        if not actualizados:
+            producto.refresh_from_db()
+            if not producto.activo:
+                form.add_error('producto', 'Este producto ya no está disponible.')
+            else:
+                form.add_error(
+                    'cantidad',
+                    f'Stock insuficiente: solo quedan {producto.stock_actual} unidades.'
+                )
+            return render(request, 'core/ventas/crear.html', {'form': form, 'producto_id': None})
+
         messages.success(
             request,
             f'✓ Compra realizada. Nº pedido: {numero_venta}. '

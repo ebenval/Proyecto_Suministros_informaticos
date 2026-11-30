@@ -152,3 +152,15 @@ class VentaClienteForm(forms.Form):
         widget=forms.NumberInput(attrs={'class': 'form-control'}),
         label="Cantidad"
     )
+
+    def clean(self):
+        """C-02: no se puede pedir más de lo que hay en stock."""
+        cleaned = super().clean()
+        producto = cleaned.get('producto')
+        cantidad = cleaned.get('cantidad')
+        if producto and cantidad and cantidad > producto.stock_actual:
+            self.add_error(
+                'cantidad',
+                f'Stock insuficiente: solo quedan {producto.stock_actual} unidades.'
+            )
+        return cleaned
