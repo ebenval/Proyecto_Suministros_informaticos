@@ -15,6 +15,7 @@ from django.utils import timezone
 import json                          # NUEVO: para serializar datos a JSON
 import datetime                      # NUEVO: para trabajar con fechas
 
+from .auth import requiere_rol
 from .models import UserRole, Proveedor, Producto, Venta, CompraProveedor
 from .forms import (
     LoginForm, RegisterForm, ProveedorForm, ProductoForm,
@@ -362,9 +363,10 @@ def reportes(request):
     return render(request, 'core/reportes.html', context)
 
 @login_required(login_url='login')
+@requiere_rol('cliente')  # A-03: admin y vendedor no compran
 def crear_venta(request):
     """
-    Vista para que los clientes realicen una compra.
+    Vista para que los clientes realicen una compra (solo rol 'cliente').
  
     Flujo completo:
     1. El cliente selecciona producto y cantidad (GET → muestra el formulario)

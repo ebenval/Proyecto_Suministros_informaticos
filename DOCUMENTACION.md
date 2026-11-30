@@ -158,7 +158,7 @@ Métodos destacados:
 #### Venta
 | Campo | Tipo | Descripción |
 |-------|------|-------------|
-| numero_venta | CharField (unique) | Generado automáticamente (VEN-YYYYMMDD-HHMMSS) |
+| numero_venta | CharField(32, unique) | Generado automáticamente: `VEN-AAAAMMDD-HHMMSS-XXXXXX` (6 hex aleatorios, para que dos compras en el mismo segundo no choquen) |
 | cliente | FK(User) | Cliente que realizó la compra |
 | producto | FK(Producto) | Producto adquirido |
 | cantidad | PositiveIntegerField | Unidades compradas |
@@ -218,10 +218,10 @@ def lista_proveedores(request):
 
 ### 5. Sistema de Ventas y Compras
 
-- Flujo completo de compra para clientes:
+- Flujo completo de compra, **solo para el rol cliente** (admin, vendedor y usuarios sin rol son redirigidos al dashboard con un aviso):
   1. Cliente pulsa **Comprar** en el catálogo
-  2. Selecciona cantidad (validación de stock en tiempo real)
-  3. El sistema genera número de venta, aplica precio y descuenta stock automáticamente usando expresiones `F()` para evitar condiciones de carrera
+  2. Selecciona cantidad. Al enviar, el formulario rechaza cantidades mayores que el stock ("Stock insuficiente: solo quedan N unidades") y productos inactivos
+  3. Dentro de una transacción, el sistema descuenta el stock con un `UPDATE` condicionado (`stock_actual >= cantidad`) y crea la venta en estado `pendiente` con el precio del catálogo. Si otro cliente agotó el stock entre la validación y el guardado, no se crea la venta y se muestra el mismo error
 - Historial de ventas filtrable por estado
 - Admin y vendedor ven todas las ventas; cliente solo las suyas
 
@@ -289,10 +289,13 @@ total_final = total_neto + iva
 
 ### Descuento de stock atómico al comprar
 ```python
-# F() hace la resta directamente en BD — evita condiciones de carrera
-Producto.objects.filter(pk=producto.pk).update(
-    stock_actual=F('stock_actual') - cantidad
-)
+with transaction.atomic():
+    # Solo descuenta si sigue habiendo stock; devuelve 0 filas si no
+    actualizados = Producto.objects.filter(
+        pk=producto.pk, activo=True, stock_actual__gte=cantidad
+    ).update(stock_actual=F('stock_actual') - cantidad)
+    if actualizados:
+        Venta.objects.create(...)
 ```
 
 ---
@@ -409,7 +412,7 @@ El bloque de comprobación de rol se repetía en 8 vistas. El decorador centrali
 ```python
 Producto.objects.filter(pk=pk).update(stock_actual=F('stock_actual') - cantidad)
 ```
-Si dos clientes compran el mismo producto simultáneamente, sin `F()` ambos leerían el mismo stock y lo restarían por separado, resultando en stock incorrecto. `F()` delega la operación a la BD, que la ejecuta de forma atómica.
+Si dos clientes compran el mismo producto simultáneamente, sin `F()` ambos leerían el mismo stock y lo restarían por separado, resultando en stock incorrecto. `F()` delega la operación a la BD, que la ejecuta de forma atómica. La condición `stock_actual__gte=cantidad` evita además que el stock baje de cero (antes la BD lanzaba un `IntegrityError` y quedaba una venta sin descontar), y `transaction.atomic()` garantiza que venta y descuento se guardan juntos o no se guarda ninguno.
 
 ---
 

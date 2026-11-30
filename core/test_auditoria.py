@@ -258,3 +258,33 @@ class TestA02NumeroVentaUnico(_CompraMixin, TestCase):
         numero = Venta.generar_numero_venta()
         self.assertRegex(numero, r'^VEN-\d{8}-\d{6}-[0-9A-F]{6}$')
         self.assertLessEqual(len(numero), Venta._meta.get_field('numero_venta').max_length)
+
+
+class TestA03SoloClientesCompran(_CompraMixin, TestCase):
+    """A-03: crear_venta no comprobaba el rol; admin y vendedor podían comprar."""
+
+    def setUp(self):
+        super().setUp()
+        crear_usuario('compra_admin', 'admin', self.PASSWORD)
+        crear_usuario('compra_vendedor', 'vendedor', self.PASSWORD)
+        User.objects.create_user('compra_sin_rol', password=self.PASSWORD)
+
+    def test_cliente_ve_el_formulario(self):
+        self.client.login(username='comprador', password=self.PASSWORD)
+        self.assertEqual(self.client.get(reverse('crear_venta')).status_code, 200)
+
+    def test_otros_roles_no_pueden_comprar(self):
+        for usuario in ('compra_admin', 'compra_vendedor', 'compra_sin_rol'):
+            with self.subTest(usuario=usuario):
+                self.client.login(username=usuario, password=self.PASSWORD)
+                self.assertRedirects(self.client.get(reverse('crear_venta')), reverse('dashboard'),
+                                     fetch_redirect_response=False)
+                self.assertRedirects(self.comprar(1, usuario=usuario), reverse('dashboard'),
+                                     fetch_redirect_response=False)
+                self.assertEqual(Venta.objects.count(), 0)
+                self.assertEqual(self.stock(), 5)
+
+    def test_anonimo_va_al_login(self):
+        response = self.client.get(reverse('crear_venta'))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith(reverse('login')))
