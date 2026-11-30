@@ -446,7 +446,6 @@ class TestB12VentanaDeDatosSembrados(TestCase):
         self.assertFalse(CompraProveedor.objects.filter(fecha_compra__gt=ahora).exists())
 
     def test_la_grafica_no_tiene_meses_vacios(self):
-        import json
         self.client.force_login(User.objects.get(username='admin'))
         response = self.client.get(reverse('reportes'))
         ventas = datos_grafica_html(response.content.decode())['ventas']
@@ -2147,3 +2146,29 @@ class TestB05SinCodigoMuertoPeligroso(SimpleTestCase):
         with self.assertRaises(ImportError):
             importlib.import_module('core.database')
 
+
+
+class TestB06SinCodigoSinUso(SimpleTestCase):
+    """B-06: app.py duplicaba apps.py, index.html no se renderizaba,
+    VentaForm y CompraProveedorForm no se usaban, e imports sobrantes."""
+
+    def test_ficheros_eliminados(self):
+        for ruta in ('core/app.py', 'core/templates/core/index.html'):
+            with self.subTest(ruta=ruta):
+                self.assertFalse((RAIZ / ruta).exists())
+
+    def test_formularios_sin_uso_eliminados(self):
+        import core.forms
+        for nombre in ('VentaForm', 'CompraProveedorForm'):
+            with self.subTest(nombre=nombre):
+                self.assertFalse(hasattr(core.forms, nombre))
+
+    def test_views_sin_imports_sobrantes(self):
+        fuente = (RAIZ / 'core' / 'views.py').read_text(encoding='utf-8')
+        for nombre in ('JsonResponse', 'require_http_methods', 'VentaForm', 'CompraProveedorForm'):
+            with self.subTest(nombre=nombre):
+                self.assertNotIn(nombre, fuente)
+
+    def test_la_app_usa_apps_py(self):
+        from django.apps import apps
+        self.assertEqual(type(apps.get_app_config('core')).__module__, 'core.apps')

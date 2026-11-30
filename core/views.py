@@ -4,7 +4,7 @@ Vistas de la aplicación core.
 """
 
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.views.decorators.http import require_POST
@@ -12,16 +12,14 @@ from django.db import transaction
 from django.core.paginator import Paginator
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum, Q
 from django.db.models.functions import TruncMonth
-from django.http import JsonResponse
 from django.utils import timezone
 from django.utils.formats import date_format
-import datetime                      # NUEVO: para trabajar con fechas
+import datetime
 
 from .auth import requiere_rol
-from .models import UserRole, Proveedor, Producto, Venta, CompraProveedor
+from .models import Proveedor, Producto, Venta, CompraProveedor
 from .forms import (
-    LoginForm, RegisterForm, ProveedorForm, ProductoForm,
-    VentaForm, CompraProveedorForm, VentaClienteForm
+    LoginForm, RegisterForm, ProveedorForm, ProductoForm, VentaClienteForm,
 )
 
 

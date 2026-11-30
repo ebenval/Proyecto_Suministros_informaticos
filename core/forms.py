@@ -6,7 +6,7 @@ from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from .imagenes import TIPOS_MIME_ADMITIDOS
-from .models import Proveedor, Producto, Venta, CompraProveedor
+from .models import Proveedor, Producto
 
 
 class LoginForm(AuthenticationForm):
@@ -144,36 +144,6 @@ class ProductoForm(forms.ModelForm):
                 return ''
             return Producto(precio_compra=compra, precio_venta=venta).aviso_margen()
         return self.instance.aviso_margen() if self.instance.pk else ''
-
-
-class VentaForm(forms.ModelForm):
-    """Formulario para crear/editar ventas."""
-    class Meta:
-        model = Venta
-        fields = ['numero_venta', 'producto', 'cantidad', 'precio_unitario', 'descuento_aplicado', 'estado']
-        widgets = {
-            'numero_venta': forms.TextInput(attrs={'class': 'form-control'}),
-            'producto': forms.Select(attrs={'class': 'form-control'}),
-            'cantidad': forms.NumberInput(attrs={'class': 'form-control'}),
-            'precio_unitario': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
-            'descuento_aplicado': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
-            'estado': forms.Select(attrs={'class': 'form-control'}),
-        }
-
-
-class CompraProveedorForm(forms.ModelForm):
-    """Formulario para crear/editar compras a proveedores."""
-    class Meta:
-        model = CompraProveedor
-        fields = ['numero_factura', 'proveedor', 'producto', 'cantidad', 'precio_unitario', 'estado']
-        widgets = {
-            'numero_factura': forms.TextInput(attrs={'class': 'form-control'}),
-            'proveedor': forms.Select(attrs={'class': 'form-control'}),
-            'producto': forms.Select(attrs={'class': 'form-control'}),
-            'cantidad': forms.NumberInput(attrs={'class': 'form-control'}),
-            'precio_unitario': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
-            'estado': forms.Select(attrs={'class': 'form-control'}),
-        }
 
 
 class VentaClienteForm(forms.Form):
