@@ -183,14 +183,14 @@ AXES_LOCKOUT_TEMPLATE = 'core/bloqueado.html'
 # - Scripts: solo los de static/ y el fichero exacto de Chart.js (con SRI en
 #   reportes.html). Sin 'unsafe-inline': ningún <script> con código ni
 #   onclick= en las plantillas; los datos van en bloques json_script.
-# - Estilos: 'unsafe-inline' porque las plantillas aún tienen atributos
-#   style="..." (riesgo residual bajo, ver B-14 en AUDITORIA.md).
+# - Estilos: solo los de static/ (B-14: sin atributos style="..." ni bloques
+#   <style> en las plantillas; ver core/static/core/css/utilidades.css).
 # ---------------------------------------------------------------------------
 CHART_JS_URL = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js'
 SECURE_CSP = {
     'default-src': [CSP.SELF],
     'script-src': [CSP.SELF, CHART_JS_URL],
-    'style-src': [CSP.SELF, CSP.UNSAFE_INLINE],
+    'style-src': [CSP.SELF],
     'img-src': [CSP.SELF, 'data:'],
     'font-src': [CSP.SELF],
     'connect-src': [CSP.SELF],

@@ -7,8 +7,8 @@
 
 
     {# Barra de navegación superior: enlace para volver al listado #}
-    <div style="margin-bottom:1rem;">
-        <a href="{% url 'lista_productos' %}" style="color:#3498db; text-decoration:none;">← Volver al catálogo</a>
+    <div class="u-margin-bottom-1rem">
+        <a class="u-color-3498db u-text-decoration-none" href="{% url 'lista_productos' %}">← Volver al catálogo</a>
     </div>
 
     {#
@@ -17,31 +17,28 @@
             context['stock_bajo'] = producto.alertar_stock_bajo()
     #}
     {% if stock_bajo %}
-        <div class="alert alert-danger" style="margin-bottom:1.5rem;">
+        <div class="alert alert-danger u-margin-bottom-1_5rem">
             ⚠️ <strong>Stock bajo:</strong> Este producto tiene solo {{ producto.stock_actual }} unidades,
             por debajo del 90% del mínimo ({{ producto.stock_minimo }} uds.). Contacta al proveedor.
         </div>
     {% endif %}
 
     {# Layout de dos columnas: imagen a la izquierda, datos a la derecha #}
-    <div style="display:grid; grid-template-columns:1fr 2fr; gap:2rem; align-items:start;">
+    <div class="u-display-grid u-grid-template-columns-1fr-2fr u-gap-2rem u-align-items-start">
 
         {# Columna izquierda: imagen #}
         <div>
             {% if producto.imagen %}
-                <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}"
-                     style="width:100%; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+                <img class="u-width-100pct u-border-radius-8px u-box-shadow-0-2px-8px-rgba-0-0-0-0_1" src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}">
             {% else %}
-                <div style="width:100%; height:280px; background:#ecf0f1; border-radius:8px;
-                            display:flex; align-items:center; justify-content:center;
-                            font-size:4rem; color:#bdc3c7;">
+                <div class="u-width-100pct u-height-280px u-background-ecf0f1 u-border-radius-8px u-display-flex u-align-items-center u-justify-content-center u-font-size-4rem u-color-bdc3c7">
                     📦
                 </div>
             {% endif %}
 
             {# Acciones de admin bajo la imagen #}
             {% if user.role.role == 'admin' %}
-                <div style="margin-top:1rem; display:flex; flex-direction:column; gap:0.5rem;">
+                <div class="u-margin-top-1rem u-display-flex u-flex-direction-column u-gap-0_5rem">
                     <a href="{% url 'editar_producto' producto.pk %}" class="btn btn-warning">✏️ Editar producto</a>
                 </div>
             {% endif %}
@@ -49,32 +46,32 @@
 
         {# Columna derecha: información del producto #}
         <div>
-            <h2 style="margin-bottom:0.5rem;">{{ producto.nombre }}</h2>
+            <h2 class="u-margin-bottom-0_5rem">{{ producto.nombre }}</h2>
             {% if not producto.activo %}<p class="alert alert-warning">Producto inactivo: no aparece en el catálogo ni se puede comprar.</p>{% endif %}
-            <p style="color:#7f8c8d; margin-bottom:1rem;">Referencia: <strong>{{ producto.numero_referencia }}</strong></p>
+            <p class="u-color-7f8c8d u-margin-bottom-1rem">Referencia: <strong>{{ producto.numero_referencia }}</strong></p>
 
-            <span class="categoria" style="background:#ecf0f1; padding:0.3rem 0.6rem; border-radius:4px; font-size:0.9rem;">
+            <span class="categoria u-background-ecf0f1 u-padding-0_3rem-0_6rem u-border-radius-4px u-font-size-0_9rem">
                 {{ producto.get_categoria_display }}
             </span>
 
-            <hr style="margin:1.5rem 0; border:none; border-top:1px solid #ecf0f1;">
+            <hr class="u-margin-1_5rem-0 u-border-none u-border-top-1px-solid-ecf0f1">
 
             {# Descripción #}
-            <h3 style="margin-bottom:0.5rem; color:#2c3e50;">Descripción</h3>
-            <p style="margin-bottom:1.5rem; color:#555;">{{ producto.descripcion }}</p>
+            <h3 class="u-margin-bottom-0_5rem u-color-2c3e50">Descripción</h3>
+            <p class="u-margin-bottom-1_5rem u-color-555">{{ producto.descripcion }}</p>
 
             {# Especificaciones técnicas si existen #}
             {% if producto.especificaciones %}
-                <h3 style="margin-bottom:0.5rem; color:#2c3e50;">Especificaciones</h3>
-                <p style="margin-bottom:1.5rem; color:#555; white-space:pre-line;">{{ producto.especificaciones }}</p>
+                <h3 class="u-margin-bottom-0_5rem u-color-2c3e50">Especificaciones</h3>
+                <p class="u-margin-bottom-1_5rem u-color-555 u-white-space-pre-line">{{ producto.especificaciones }}</p>
             {% endif %}
 
             {# Tabla de datos clave #}
-            <table class="table" style="margin-top:0;">
+            <table class="table u-margin-top-0">
                 <tbody>
                     <tr>
                         <td><strong>Precio de venta</strong></td>
-                        <td style="color:#27ae60; font-weight:bold; font-size:1.2rem;">{{ producto.precio_venta }} €</td>
+                        <td class="u-color-27ae60 u-font-weight-bold u-font-size-1_2rem">{{ producto.precio_venta }} €</td>
                     </tr>
                     <tr>
                         <td><strong>IVA</strong></td>
@@ -96,7 +93,7 @@
                                     margen_beneficio viene del contexto: context['margen_beneficio'] = producto.margen_beneficio()
                                     Usamos el filtro |floatformat:1 para mostrar solo 1 decimal.
                                 #}
-                                <strong style="color:#8e44ad;">{{ margen_beneficio|floatformat:1 }}%</strong>
+                                <strong class="u-color-8e44ad">{{ margen_beneficio|floatformat:1 }}%</strong>
                             </td>
                         </tr>
                     {% endif %}
@@ -105,9 +102,9 @@
                         <td>
                             {{ producto.stock_actual }} uds.
                             {% if stock_bajo %}
-                                <span style="color:#e74c3c; font-weight:bold;">⚠️ Bajo</span>
+                                <span class="u-color-e74c3c u-font-weight-bold">⚠️ Bajo</span>
                             {% else %}
-                                <span style="color:#27ae60;">✓ OK</span>
+                                <span class="u-color-27ae60">✓ OK</span>
                             {% endif %}
                         </td>
                     </tr>

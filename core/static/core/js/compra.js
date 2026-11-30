@@ -3,6 +3,7 @@
  * elegido. Sin JS en línea (CSP, S-02): los datos llegan en el bloque JSON
  * <script id="productos-compra" type="application/json">, con el precio como
  * texto "1234.50" (sin formatos locales) y el stock como entero.
+ * Los paneles se muestran u ocultan con el atributo hidden (B-14: sin estilos en línea).
  */
 document.addEventListener('DOMContentLoaded', function () {
     const datos = document.getElementById('productos-compra');
@@ -27,13 +28,13 @@ document.addEventListener('DOMContentLoaded', function () {
             const precio = parseFloat(p.precio);
             infoPrecio.textContent = precio.toFixed(2) + ' EUR';
             infoStock.textContent = p.stock + ' uds.';
-            infoPanel.style.display = 'block';
+            infoPanel.hidden = false;
             inputCantidad.max = p.stock;
             totalEl.textContent = (precio * cantidad).toFixed(2) + ' EUR';
-            panelTotal.style.display = 'block';
+            panelTotal.hidden = false;
         } else {
-            infoPanel.style.display = 'none';
-            panelTotal.style.display = 'none';
+            infoPanel.hidden = true;
+            panelTotal.hidden = true;
         }
     }
 

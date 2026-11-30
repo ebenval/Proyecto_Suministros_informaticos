@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="dashboard">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <div class="u-display-flex u-justify-content-space-between u-align-items-center u-margin-bottom-1_5rem">
         <h2>Gestión de Proveedores</h2>
         {% if user.role.role == 'admin' %}
             <a href="{% url 'crear_proveedor' %}" class="btn btn-success">+ Nuevo Proveedor</a>
@@ -13,13 +13,12 @@
 
 
     {# Búsqueda por nombre o email #}
-    <form method="GET" action="{% url 'lista_proveedores' %}" style="margin-bottom:1.5rem; display:flex; gap:1rem;">
-        <input
+    <form class="u-margin-bottom-1_5rem u-display-flex u-gap-1rem" method="GET" action="{% url 'lista_proveedores' %}">
+        <input class="u-flex-1 u-padding-0_6rem-1rem u-border-1px-solid-ddd u-border-radius-4px u-font-size-1rem"
             type="text"
             name="q"
             value="{{ busqueda }}"
             placeholder="Buscar por nombre o email..."
-            style="flex:1; padding:0.6rem 1rem; border:1px solid #ddd; border-radius:4px; font-size:1rem;"
         >
         <button type="submit" class="btn btn-info">Buscar</button>
         <a href="{% url 'lista_proveedores' %}" class="btn btn-warning">Limpiar</a>
@@ -42,18 +41,18 @@
                 {% for proveedor in proveedores %}
                     <tr>
                         <td><strong>{{ proveedor.nombre_empresa }}</strong></td>
-                        <td style="color:#7f8c8d; font-size:0.9rem;">{{ proveedor.cif }}</td>
+                        <td class="u-color-7f8c8d u-font-size-0_9rem">{{ proveedor.cif }}</td>
                         <td>
                             {{ proveedor.persona_contacto }}<br>
-                            <small style="color:#3498db;">{{ proveedor.email }}</small>
+                            <small class="u-color-3498db">{{ proveedor.email }}</small>
                         </td>
                         <td>{{ proveedor.telefono }}</td>
                         <td>
                             {# Si tiene descuento lo destacamos en verde #}
                             {% if proveedor.descuento_porcentaje > 0 %}
-                                <span style="color:#27ae60; font-weight:bold;">{{ proveedor.descuento_porcentaje }}%</span>
+                                <span class="u-color-27ae60 u-font-weight-bold">{{ proveedor.descuento_porcentaje }}%</span>
                             {% else %}
-                                <span style="color:#bdc3c7;">—</span>
+                                <span class="u-color-bdc3c7">—</span>
                             {% endif %}
                         </td>
                         <td>{{ proveedor.iva }}%</td>
@@ -66,7 +65,7 @@
         </table>
         {% include 'core/_paginacion.html' %}
     {% else %}
-        <p style="text-align:center; color:#7f8c8d; margin-top:3rem;">
+        <p class="u-text-align-center u-color-7f8c8d u-margin-top-3rem">
             No se encontraron proveedores{% if busqueda %} para "<strong>{{ busqueda }}</strong>"{% endif %}.
         </p>
     {% endif %}

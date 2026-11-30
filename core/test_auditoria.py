@@ -2172,3 +2172,42 @@ class TestB06SinCodigoSinUso(SimpleTestCase):
     def test_la_app_usa_apps_py(self):
         from django.apps import apps
         self.assertEqual(type(apps.get_app_config('core')).__module__, 'core.apps')
+
+
+class TestB14SinEstilosEnLinea(TestS02CspYSri):
+    """B-14: 175 atributos style="..." obligaban a style-src 'unsafe-inline'.
+    Ahora son clases (core/static/core/css/utilidades.css) y la CSP es estricta."""
+
+    def test_ninguna_plantilla_tiene_estilos_en_linea(self):
+        for plantilla in sorted((RAIZ / 'core' / 'templates').rglob('*.html')):
+            texto = plantilla.read_text(encoding='utf-8')
+            with self.subTest(plantilla=plantilla.name):
+                self.assertNotRegex(texto, r'\sstyle\s*=')
+                self.assertNotIn('<style', texto)
+
+    def test_ningun_estilo_en_linea_en_las_paginas(self):
+        for usuario, url, response in self.recorrer():
+            if url.startswith('/admin/'):
+                continue  # plantillas del admin de Django (sin violaciones de CSP, comprobado en Edge)
+            with self.subTest(usuario=usuario, url=url):
+                html = response.content.decode()
+                self.assertNotRegex(html, r'\sstyle\s*=')
+                self.assertNotIn('<style', html)
+
+    def test_style_src_estricto(self):
+        self.client.login(username='csp_admin', password=self.PASSWORD)
+        csp = self.directivas(self.client.get(reverse('dashboard')))
+        self.assertEqual(csp['style-src'], ["'self'"])
+
+    def test_hoja_de_utilidades_enlazada(self):
+        from django.templatetags.static import static
+        self.assertContains(self.client.get(reverse('login')),
+                            f'<link rel="stylesheet" href="{static("core/css/utilidades.css")}">')
+
+    def test_paneles_de_la_compra_ocultos_con_hidden(self):
+        self.client.login(username='csp_cliente', password=self.PASSWORD)
+        html = self.client.get(reverse('crear_venta')).content.decode()
+        for panel in ('info-producto', 'panel-total'):
+            with self.subTest(panel=panel):
+                etiqueta = re.search(rf'<div[^>]*\sid="{panel}"[^>]*>', html).group(0)
+                self.assertRegex(etiqueta, r'\shidden[\s>]')

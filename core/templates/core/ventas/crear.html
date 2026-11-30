@@ -4,73 +4,73 @@
 {% block title %}Realizar compra{% endblock %}
  
 {% block content %}
-<div class="dashboard" style="max-width:600px; margin:0 auto;">
+<div class="dashboard u-max-width-600px u-margin-0-auto">
  
-    <div style="margin-bottom:1rem;">
-        <a href="{% url 'lista_productos' %}" style="color:#3498db; text-decoration:none;">← Volver al catalogo</a>
+    <div class="u-margin-bottom-1rem">
+        <a class="u-color-3498db u-text-decoration-none" href="{% url 'lista_productos' %}">← Volver al catalogo</a>
     </div>
  
-    <h2 style="margin-bottom:0.5rem;">Realizar compra</h2>
-    <p style="color:#7f8c8d; margin-bottom:1.5rem; font-size:0.95rem;">
+    <h2 class="u-margin-bottom-0_5rem">Realizar compra</h2>
+    <p class="u-color-7f8c8d u-margin-bottom-1_5rem u-font-size-0_95rem">
         Selecciona el producto y la cantidad. El precio se aplica automaticamente del catalogo.
     </p>
  
     <form method="POST">
         {% csrf_token %}
  
-        <div class="form-group" style="margin-bottom:1rem;">
-            <label style="display:block; margin-bottom:0.4rem; font-weight:500; color:#2c3e50;">
-                Producto <span style="color:#e74c3c;">*</span>
+        <div class="form-group u-margin-bottom-1rem">
+            <label class="u-display-block u-margin-bottom-0_4rem u-font-weight-500 u-color-2c3e50">
+                Producto <span class="u-color-e74c3c">*</span>
             </label>
             {{ form.producto }}
             {% for error in form.producto.errors %}
-                <span style="color:#e74c3c; font-size:0.9rem;">{{ error }}</span>
+                <span class="u-color-e74c3c u-font-size-0_9rem">{{ error }}</span>
             {% endfor %}
         </div>
  
-        <div id="info-producto" style="display:none; background:#f8f9fa; border-radius:8px; padding:1rem; margin-bottom:1rem; border-left:4px solid #3498db;">
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+        <div class="u-background-f8f9fa u-border-radius-8px u-padding-1rem u-margin-bottom-1rem u-border-left-4px-solid-3498db" id="info-producto" hidden>
+            <div class="u-display-grid u-grid-template-columns-1fr-1fr u-gap-0_5rem">
                 <div>
-                    <p style="font-size:0.85rem; color:#7f8c8d; margin:0;">Precio unitario</p>
-                    <p style="font-size:1.3rem; font-weight:bold; color:#27ae60; margin:0;" id="info-precio">-</p>
+                    <p class="u-font-size-0_85rem u-color-7f8c8d u-margin-0">Precio unitario</p>
+                    <p class="u-font-size-1_3rem u-font-weight-bold u-color-27ae60 u-margin-0" id="info-precio">-</p>
                 </div>
                 <div>
-                    <p style="font-size:0.85rem; color:#7f8c8d; margin:0;">Stock disponible</p>
-                    <p style="font-size:1.3rem; font-weight:bold; color:#2c3e50; margin:0;" id="info-stock">-</p>
+                    <p class="u-font-size-0_85rem u-color-7f8c8d u-margin-0">Stock disponible</p>
+                    <p class="u-font-size-1_3rem u-font-weight-bold u-color-2c3e50 u-margin-0" id="info-stock">-</p>
                 </div>
             </div>
         </div>
  
-        <div class="form-group" style="margin-bottom:1rem;">
-            <label style="display:block; margin-bottom:0.4rem; font-weight:500; color:#2c3e50;">
-                Cantidad <span style="color:#e74c3c;">*</span>
+        <div class="form-group u-margin-bottom-1rem">
+            <label class="u-display-block u-margin-bottom-0_4rem u-font-weight-500 u-color-2c3e50">
+                Cantidad <span class="u-color-e74c3c">*</span>
             </label>
             {{ form.cantidad }}
             {% for error in form.cantidad.errors %}
-                <span style="color:#e74c3c; font-size:0.9rem; display:block; margin-top:0.3rem;">{{ error }}</span>
+                <span class="u-color-e74c3c u-font-size-0_9rem u-display-block u-margin-top-0_3rem">{{ error }}</span>
             {% endfor %}
         </div>
  
-        <div id="panel-total" style="display:none; background:#E1F5EE; border-radius:8px; padding:1rem 1.25rem; margin-bottom:1.5rem;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="color:#085041; font-weight:500;">Total estimado (sin IVA)</span>
-                <span style="font-size:1.4rem; font-weight:bold; color:#0F6E56;" id="total-estimado">-</span>
+        <div class="u-background-e1f5ee u-border-radius-8px u-padding-1rem-1_25rem u-margin-bottom-1_5rem" id="panel-total" hidden>
+            <div class="u-display-flex u-justify-content-space-between u-align-items-center">
+                <span class="u-color-085041 u-font-weight-500">Total estimado (sin IVA)</span>
+                <span class="u-font-size-1_4rem u-font-weight-bold u-color-0f6e56" id="total-estimado">-</span>
             </div>
-            <p style="font-size:0.8rem; color:#0F6E56; margin-top:0.3rem; margin-bottom:0;">
+            <p class="u-font-size-0_8rem u-color-0f6e56 u-margin-top-0_3rem u-margin-bottom-0">
                 * El total final incluirá el IVA del producto al confirmar.
             </p>
         </div>
  
         {% if form.non_field_errors %}
-            <div class="alert alert-danger" style="margin-bottom:1rem;">
+            <div class="alert alert-danger u-margin-bottom-1rem">
                 {% for error in form.non_field_errors %}
                     {{ error }}
                 {% endfor %}
             </div>
         {% endif %}
  
-        <div style="display:flex; gap:1rem;">
-            <button type="submit" class="btn btn-success" style="flex:1;">
+        <div class="u-display-flex u-gap-1rem">
+            <button type="submit" class="btn btn-success u-flex-1">
                 Confirmar compra
             </button>
             <a href="{% url 'lista_productos' %}" class="btn btn-warning">Cancelar</a>

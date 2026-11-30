@@ -1,0 +1,110 @@
+/*
+ * Clases de utilidad generadas a partir de los antiguos atributos style="..."
+ * de las plantillas (B-14), para poder quitar 'unsafe-inline' de style-src en
+ * la CSP. Cada clase aplica UNA declaración con !important, igual que hacen
+ * las utilidades de Bootstrap: así conserva la prioridad que tenía el estilo
+ * en línea y el aspecto de las páginas no cambia (comprobado con capturas).
+ * Nombre: u-<propiedad>-<valor> (".": "_", "#" y paréntesis se omiten).
+ * Para estilos nuevos, mejor una clase con nombre propio en style.css.
+ */
+
+.u-align-items-center { align-items: center !important; }
+.u-align-items-start { align-items: start !important; }
+.u-background-27ae60 { background: #27ae60 !important; }
+.u-background-e1f5ee { background: #E1F5EE !important; }
+.u-background-e74c3c { background: #e74c3c !important; }
+.u-background-ecf0f1 { background: #ecf0f1 !important; }
+.u-background-f8f9fa { background: #f8f9fa !important; }
+.u-background-fff { background: #fff !important; }
+.u-border-1px-solid-ddd { border: 1px solid #ddd !important; }
+.u-border-bottom-1px-solid-ecf0f1 { border-bottom: 1px solid #ecf0f1 !important; }
+.u-border-left-4px-solid-27ae60 { border-left: 4px solid #27ae60 !important; }
+.u-border-left-4px-solid-3498db { border-left: 4px solid #3498db !important; }
+.u-border-none { border: none !important; }
+.u-border-radius-4px { border-radius: 4px !important; }
+.u-border-radius-8px { border-radius: 8px !important; }
+.u-border-top-1px-solid-ecf0f1 { border-top: 1px solid #ecf0f1 !important; }
+.u-box-shadow-0-2px-8px-rgba-0-0-0-0_1 { box-shadow: 0 2px 8px rgba(0,0,0,0.1) !important; }
+.u-color-085041 { color: #085041 !important; }
+.u-color-0f6e56 { color: #0F6E56 !important; }
+.u-color-27ae60 { color: #27ae60 !important; }
+.u-color-2c3e50 { color: #2c3e50 !important; }
+.u-color-3498db { color: #3498db !important; }
+.u-color-555 { color: #555 !important; }
+.u-color-7f8c8d { color: #7f8c8d !important; }
+.u-color-8e44ad { color: #8e44ad !important; }
+.u-color-bdc3c7 { color: #bdc3c7 !important; }
+.u-color-e74c3c { color: #e74c3c !important; }
+.u-color-white { color: white !important; }
+.u-display-block { display: block !important; }
+.u-display-flex { display: flex !important; }
+.u-display-grid { display: grid !important; }
+.u-flex-1 { flex: 1 !important; }
+.u-flex-direction-column { flex-direction: column !important; }
+.u-font-size-0_85rem { font-size: 0.85rem !important; }
+.u-font-size-0_8rem { font-size: 0.8rem !important; }
+.u-font-size-0_95rem { font-size: 0.95rem !important; }
+.u-font-size-0_9rem { font-size: 0.9rem !important; }
+.u-font-size-1_1rem { font-size: 1.1rem !important; }
+.u-font-size-1_2rem { font-size: 1.2rem !important; }
+.u-font-size-1_3rem { font-size: 1.3rem !important; }
+.u-font-size-1_4rem { font-size: 1.4rem !important; }
+.u-font-size-1rem { font-size: 1rem !important; }
+.u-font-size-4rem { font-size: 4rem !important; }
+.u-font-weight-500 { font-weight: 500 !important; }
+.u-font-weight-bold { font-weight: bold !important; }
+.u-gap-0_5rem { gap: 0.5rem !important; }
+.u-gap-0_75rem { gap: 0.75rem !important; }
+.u-gap-1rem { gap: 1rem !important; }
+.u-gap-2rem { gap: 2rem !important; }
+.u-grid-template-columns-1fr-1fr { grid-template-columns: 1fr 1fr !important; }
+.u-grid-template-columns-1fr-1fr-1fr { grid-template-columns: 1fr 1fr 1fr !important; }
+.u-grid-template-columns-1fr-2fr { grid-template-columns: 1fr 2fr !important; }
+.u-grid-template-columns-2fr-1fr-1fr { grid-template-columns: 2fr 1fr 1fr !important; }
+.u-height-280px { height: 280px !important; }
+.u-justify-content-center { justify-content: center !important; }
+.u-justify-content-space-between { justify-content: space-between !important; }
+.u-margin-0 { margin: 0 !important; }
+.u-margin-0-auto { margin: 0 auto !important; }
+.u-margin-1_5rem-0 { margin: 1.5rem 0 !important; }
+.u-margin-1_5rem-0-1rem { margin: 1.5rem 0 1rem !important; }
+.u-margin-bottom-0 { margin-bottom: 0 !important; }
+.u-margin-bottom-0_3rem { margin-bottom: 0.3rem !important; }
+.u-margin-bottom-0_4rem { margin-bottom: 0.4rem !important; }
+.u-margin-bottom-0_5rem { margin-bottom: 0.5rem !important; }
+.u-margin-bottom-1_5rem { margin-bottom: 1.5rem !important; }
+.u-margin-bottom-1rem { margin-bottom: 1rem !important; }
+.u-margin-bottom-2rem { margin-bottom: 2rem !important; }
+.u-margin-top-0 { margin-top: 0 !important; }
+.u-margin-top-0_3rem { margin-top: 0.3rem !important; }
+.u-margin-top-0_5rem { margin-top: 0.5rem !important; }
+.u-margin-top-1_5rem { margin-top: 1.5rem !important; }
+.u-margin-top-1rem { margin-top: 1rem !important; }
+.u-margin-top-3rem { margin-top: 3rem !important; }
+.u-max-width-600px { max-width: 600px !important; }
+.u-max-width-700px { max-width: 700px !important; }
+.u-padding-0_3rem-0_6rem { padding: 0.3rem 0.6rem !important; }
+.u-padding-0_4rem-0 { padding: 0.4rem 0 !important; }
+.u-padding-0_4rem-0_8rem { padding: 0.4rem 0.8rem !important; }
+.u-padding-0_6rem-1rem { padding: 0.6rem 1rem !important; }
+.u-padding-1_5rem { padding: 1.5rem !important; }
+.u-padding-1rem { padding: 1rem !important; }
+.u-padding-1rem-1_25rem { padding: 1rem 1.25rem !important; }
+.u-padding-1rem-1_5rem { padding: 1rem 1.5rem !important; }
+.u-padding-2rem { padding: 2rem !important; }
+.u-padding-bottom-0_5rem { padding-bottom: 0.5rem !important; }
+.u-padding-top-1_8rem { padding-top: 1.8rem !important; }
+.u-text-align-center { text-align: center !important; }
+.u-text-decoration-none { text-decoration: none !important; }
+.u-white-space-pre-line { white-space: pre-line !important; }
+.u-width-100pct { width: 100% !important; }
+.u-width-40pct { width: 40% !important; }
+.u-width-50pct { width: 50% !important; }
+
+/* Color de la etiqueta de estado en el detalle de venta (antes, un style= con {% if %}) */
+.estado-completada { background: #d4edda !important; }
+.estado-pendiente { background: #fff3cd !important; }
+.estado-cancelada { background: #f8d7da !important; }
+
+/* El atributo hidden siempre oculta (lo usa compra.js), aunque una clase fije display */
+[hidden] { display: none !important; }

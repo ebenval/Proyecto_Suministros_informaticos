@@ -5,98 +5,98 @@
 {% block content %}
 <div class="dashboard">
 
-    <div style="margin-bottom:1rem;">
-        <a href="{% url 'lista_proveedores' %}" style="color:#3498db; text-decoration:none;">← Volver a proveedores</a>
+    <div class="u-margin-bottom-1rem">
+        <a class="u-color-3498db u-text-decoration-none" href="{% url 'lista_proveedores' %}">← Volver a proveedores</a>
     </div>
 
 
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <div class="u-display-flex u-justify-content-space-between u-align-items-center u-margin-bottom-1_5rem">
         <h2>{{ proveedor.nombre_empresa }}</h2>
-        <span style="background:#ecf0f1; padding:0.4rem 0.8rem; border-radius:4px; font-size:0.9rem; color:#7f8c8d;">
+        <span class="u-background-ecf0f1 u-padding-0_4rem-0_8rem u-border-radius-4px u-font-size-0_9rem u-color-7f8c8d">
             CIF: {{ proveedor.cif }}
         </span>
     </div>
 
     {# Dos columnas: datos de contacto y datos de facturación #}
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:2rem; margin-bottom:2rem;">
+    <div class="u-display-grid u-grid-template-columns-1fr-1fr u-gap-2rem u-margin-bottom-2rem">
 
         {# Columna 1: Datos de contacto #}
-        <div style="background:#f8f9fa; padding:1.5rem; border-radius:8px; border-left:4px solid #3498db;">
-            <h3 style="color:#2c3e50; margin-bottom:1rem;">📋 Datos de contacto</h3>
-            <table style="width:100%; font-size:0.95rem;">
+        <div class="u-background-f8f9fa u-padding-1_5rem u-border-radius-8px u-border-left-4px-solid-3498db">
+            <h3 class="u-color-2c3e50 u-margin-bottom-1rem">📋 Datos de contacto</h3>
+            <table class="u-width-100pct u-font-size-0_95rem">
                 <tr>
-                    <td style="padding:0.4rem 0; color:#7f8c8d; width:40%;">Persona de contacto</td>
-                    <td style="padding:0.4rem 0; font-weight:500;">{{ proveedor.persona_contacto }}</td>
+                    <td class="u-padding-0_4rem-0 u-color-7f8c8d u-width-40pct">Persona de contacto</td>
+                    <td class="u-padding-0_4rem-0 u-font-weight-500">{{ proveedor.persona_contacto }}</td>
                 </tr>
                 <tr>
-                    <td style="padding:0.4rem 0; color:#7f8c8d;">Teléfono</td>
-                    <td style="padding:0.4rem 0;">{{ proveedor.telefono }}</td>
+                    <td class="u-padding-0_4rem-0 u-color-7f8c8d">Teléfono</td>
+                    <td class="u-padding-0_4rem-0">{{ proveedor.telefono }}</td>
                 </tr>
                 <tr>
-                    <td style="padding:0.4rem 0; color:#7f8c8d;">Email</td>
-                    <td style="padding:0.4rem 0;">
-                        <a href="mailto:{{ proveedor.email }}" style="color:#3498db;">{{ proveedor.email }}</a>
+                    <td class="u-padding-0_4rem-0 u-color-7f8c8d">Email</td>
+                    <td class="u-padding-0_4rem-0">
+                        <a class="u-color-3498db" href="mailto:{{ proveedor.email }}">{{ proveedor.email }}</a>
                     </td>
                 </tr>
                 <tr>
-                    <td style="padding:0.4rem 0; color:#7f8c8d;">Dirección</td>
-                    <td style="padding:0.4rem 0;">{{ proveedor.direccion }}</td>
+                    <td class="u-padding-0_4rem-0 u-color-7f8c8d">Dirección</td>
+                    <td class="u-padding-0_4rem-0">{{ proveedor.direccion }}</td>
                 </tr>
                 <tr>
-                    <td style="padding:0.4rem 0; color:#7f8c8d;">Ciudad</td>
-                    <td style="padding:0.4rem 0;">{{ proveedor.ciudad }}, {{ proveedor.codigo_postal }}</td>
+                    <td class="u-padding-0_4rem-0 u-color-7f8c8d">Ciudad</td>
+                    <td class="u-padding-0_4rem-0">{{ proveedor.ciudad }}, {{ proveedor.codigo_postal }}</td>
                 </tr>
                 <tr>
-                    <td style="padding:0.4rem 0; color:#7f8c8d;">País</td>
-                    <td style="padding:0.4rem 0;">{{ proveedor.pais }}</td>
+                    <td class="u-padding-0_4rem-0 u-color-7f8c8d">País</td>
+                    <td class="u-padding-0_4rem-0">{{ proveedor.pais }}</td>
                 </tr>
             </table>
         </div>
 
         {# Columna 2: Datos de facturación #}
-        <div style="background:#f8f9fa; padding:1.5rem; border-radius:8px; border-left:4px solid #27ae60;">
-            <h3 style="color:#2c3e50; margin-bottom:1rem;">💰 Facturación</h3>
-            <table style="width:100%; font-size:0.95rem;">
+        <div class="u-background-f8f9fa u-padding-1_5rem u-border-radius-8px u-border-left-4px-solid-27ae60">
+            <h3 class="u-color-2c3e50 u-margin-bottom-1rem">💰 Facturación</h3>
+            <table class="u-width-100pct u-font-size-0_95rem">
                 <tr>
-                    <td style="padding:0.4rem 0; color:#7f8c8d; width:50%;">Descuento aplicado</td>
-                    <td style="padding:0.4rem 0;">
+                    <td class="u-padding-0_4rem-0 u-color-7f8c8d u-width-50pct">Descuento aplicado</td>
+                    <td class="u-padding-0_4rem-0">
                         {% if proveedor.descuento_porcentaje > 0 %}
-                            <strong style="color:#27ae60;">{{ proveedor.descuento_porcentaje }}%</strong>
+                            <strong class="u-color-27ae60">{{ proveedor.descuento_porcentaje }}%</strong>
                         {% else %}
                             Sin descuento
                         {% endif %}
                     </td>
                 </tr>
                 <tr>
-                    <td style="padding:0.4rem 0; color:#7f8c8d;">IVA</td>
-                    <td style="padding:0.4rem 0;"><strong>{{ proveedor.iva }}%</strong></td>
+                    <td class="u-padding-0_4rem-0 u-color-7f8c8d">IVA</td>
+                    <td class="u-padding-0_4rem-0"><strong>{{ proveedor.iva }}%</strong></td>
                 </tr>
                 <tr>
-                    <td style="padding:0.4rem 0; color:#7f8c8d;">Facturación total</td>
-                    <td style="padding:0.4rem 0;">
+                    <td class="u-padding-0_4rem-0 u-color-7f8c8d">Facturación total</td>
+                    <td class="u-padding-0_4rem-0">
                         {#
                             facturacion_total viene del contexto (views.py):
                             context['facturacion_total'] = proveedor.facturacion_total()
                             Usa el método que añadimos al modelo Proveedor.
                             |floatformat:2 muestra siempre 2 decimales.
                         #}
-                        <strong style="color:#8e44ad; font-size:1.1rem;">{{ facturacion_total|floatformat:2 }} €</strong>
+                        <strong class="u-color-8e44ad u-font-size-1_1rem">{{ facturacion_total|floatformat:2 }} €</strong>
                     </td>
                 </tr>
                 <tr>
-                    <td style="padding:0.4rem 0; color:#7f8c8d;">Productos suministrados</td>
-                    <td style="padding:0.4rem 0;"><strong>{{ productos|length }}</strong></td>
+                    <td class="u-padding-0_4rem-0 u-color-7f8c8d">Productos suministrados</td>
+                    <td class="u-padding-0_4rem-0"><strong>{{ productos|length }}</strong></td>
                 </tr>
                 <tr>
-                    <td style="padding:0.4rem 0; color:#7f8c8d;">Alta en sistema</td>
-                    <td style="padding:0.4rem 0;">{{ proveedor.created_at|date:"d/m/Y" }}</td>
+                    <td class="u-padding-0_4rem-0 u-color-7f8c8d">Alta en sistema</td>
+                    <td class="u-padding-0_4rem-0">{{ proveedor.created_at|date:"d/m/Y" }}</td>
                 </tr>
             </table>
         </div>
     </div>
 
     {# Lista de productos de este proveedor #}
-    <h3 style="color:#2c3e50; margin-bottom:1rem;">📦 Productos de {{ proveedor.nombre_empresa }}</h3>
+    <h3 class="u-color-2c3e50 u-margin-bottom-1rem">📦 Productos de {{ proveedor.nombre_empresa }}</h3>
 
     {% if productos %}
         <table class="table">
@@ -114,19 +114,19 @@
                 {% for producto in productos %}
                     <tr>
                         <td>
-                            <a href="{% url 'detalle_producto' producto.pk %}" style="color:#3498db;">
+                            <a class="u-color-3498db" href="{% url 'detalle_producto' producto.pk %}">
                                 {{ producto.nombre }}
                             </a>
                         </td>
-                        <td style="color:#7f8c8d; font-size:0.9rem;">{{ producto.numero_referencia }}</td>
+                        <td class="u-color-7f8c8d u-font-size-0_9rem">{{ producto.numero_referencia }}</td>
                         <td>{{ producto.get_categoria_display }}</td>
                         <td><strong>{{ producto.precio_venta }} €</strong></td>
                         <td>{{ producto.stock_actual }} uds.</td>
                         <td>
                             {% if producto.alertar_stock_bajo %}
-                                <span class="badge" style="background:#e74c3c; color:white;">⚠️ Stock bajo</span>
+                                <span class="badge u-background-e74c3c u-color-white">⚠️ Stock bajo</span>
                             {% else %}
-                                <span class="badge" style="background:#27ae60; color:white;">✓ OK</span>
+                                <span class="badge u-background-27ae60 u-color-white">✓ OK</span>
                             {% endif %}
                         </td>
                     </tr>
@@ -134,7 +134,7 @@
             </tbody>
         </table>
     {% else %}
-        <p style="color:#7f8c8d;">Este proveedor no tiene productos registrados.</p>
+        <p class="u-color-7f8c8d">Este proveedor no tiene productos registrados.</p>
     {% endif %}
 </div>
 {% endblock %}
