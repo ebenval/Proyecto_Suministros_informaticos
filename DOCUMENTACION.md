@@ -200,8 +200,9 @@ def lista_proveedores(request):
 ### 2. Dashboard diferenciado por rol
 
 - **Admin**: estadísticas globales (productos, proveedores, stock bajo, ventas totales) + acciones rápidas
-- **Cliente**: últimas compras y acceso al catálogo
-- **Vendedor**: acceso a inventario y proveedores
+- **Vendedor**: productos activos, proveedores activos, productos con stock bajo, ventas pendientes y las 5 últimas ventas (de todos los clientes) con enlace al detalle; menú con catálogo, proveedores y ventas
+- **Cliente**: sus 5 últimas compras (con enlace al detalle) y menú con catálogo y *Mis Compras*
+- **Sin rol**: solo un aviso para que contacte con un administrador, sin menú
 
 ### 3. Gestión de Productos
 

@@ -5,7 +5,7 @@
 {% block content %}
 <div class="dashboard">
     <h2>Bienvenido, {{ user.username }}</h2>
-    <p>Rol: <strong>{{ user_role|upper }}</strong></p>
+    <p>Rol: <strong>{{ user_role|default:"sin rol"|upper }}</strong></p>
     
     {% if user_role == 'admin' %}
         <div class="dashboard-stats">
@@ -33,7 +33,56 @@
             <a href="{% url 'crear_proveedor' %}" class="btn btn-success">+ Nuevo Proveedor</a>
             <a href="{% url 'reportes' %}" class="btn btn-info">Ver Reportes</a>
         </div>
-    {% else %}
+    {% elif user_role == 'vendedor' %}
+        <div class="dashboard-stats">
+            <div class="stat-card">
+                <h3>{{ total_productos }}</h3>
+                <p>Productos en Catálogo</p>
+            </div>
+            <div class="stat-card">
+                <h3>{{ total_proveedores }}</h3>
+                <p>Proveedores Activos</p>
+            </div>
+            <div class="stat-card alert">
+                <h3>{{ productos_bajo_stock }}</h3>
+                <p>Productos con Stock Bajo</p>
+            </div>
+            <div class="stat-card">
+                <h3>{{ ventas_pendientes }}</h3>
+                <p>Ventas Pendientes</p>
+            </div>
+        </div>
+
+        <div class="dashboard-cliente">
+            <h3>Últimas Ventas</h3>
+            {% if ultimas_ventas %}
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Nº Venta</th>
+                            <th>Cliente</th>
+                            <th>Producto</th>
+                            <th>Cantidad</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for venta in ultimas_ventas %}
+                            <tr>
+                                <td><a href="{% url 'detalle_venta' venta.pk %}">{{ venta.numero_venta }}</a></td>
+                                <td>{{ venta.cliente.username|default:"—" }}</td>
+                                <td>{{ venta.producto.nombre }}</td>
+                                <td>{{ venta.cantidad }}</td>
+                                <td><span class="badge badge-{{ venta.estado }}">{{ venta.get_estado_display }}</span></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p>Todavía no hay ventas registradas.</p>
+            {% endif %}
+        </div>
+    {% elif user_role == 'cliente' %}
         <div class="dashboard-cliente">
             <h3>Tus Compras Recientes</h3>
             {% if ultimas_compras %}
@@ -49,9 +98,9 @@
                     <tbody>
                         {% for venta in ultimas_compras %}
                             <tr>
-                                <td>{{ venta.producto.nombre }}</td>
+                                <td><a href="{% url 'detalle_venta' venta.pk %}">{{ venta.producto.nombre }}</a></td>
                                 <td>{{ venta.cantidad }}</td>
-                                <td>${{ venta.total_con_iva }}</td>
+                                <td>{{ venta.total_con_iva|floatformat:2 }} €</td>
                                 <td><span class="badge badge-{{ venta.estado }}">{{ venta.get_estado_display }}</span></td>
                             </tr>
                         {% endfor %}
@@ -61,20 +110,28 @@
                 <p>No tienes compras registradas.</p>
             {% endif %}
         </div>
+    {% else %}
+        <div class="alert alert-warning">
+            Tu cuenta no tiene un rol asignado, así que no puedes acceder a ninguna sección.
+            Contacta con un administrador para que te lo asigne.
+        </div>
     {% endif %}
     
+    {% if user_role %}
     <div class="dashboard-menu">
         <h3>Menú Principal</h3>
         <ul>
             <li><a href="{% url 'lista_productos' %}">Catálogo de Productos</a></li>
-            {% if user_role != 'cliente' %}
+            {% if user_role == 'admin' or user_role == 'vendedor' %}
                 <li><a href="{% url 'lista_proveedores' %}">Gestión de Proveedores</a></li>
             {% endif %}
-            <li><a href="{% url 'lista_ventas' %}">Mis Ventas</a></li>
+            <li><a href="{% url 'lista_ventas' %}">{% if user_role == 'cliente' %}Mis Compras{% else %}Ventas{% endif %}</a></li>
             {% if user_role == 'admin' %}
+                <li><a href="{% url 'reportes' %}">Reportes</a></li>
                 <li><a href="/admin/">Panel Administrativo</a></li>
             {% endif %}
         </ul>
     </div>
+    {% endif %}
 </div>
 {% endblock %}

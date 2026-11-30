@@ -648,3 +648,50 @@ class TestM07RolAutomatico(TestCase):
         poblar('--limpiar')
         self.assertTrue(User.objects.filter(pk=jefe.pk).exists())
         self.assertEqual(self.rol('jefe'), 'admin')
+
+
+class TestB09DashboardPorRol(TestCase):
+    """B-09: el vendedor veía el dashboard de un cliente ("Tus Compras Recientes")."""
+
+    PASSWORD = 'dash1234Test'
+
+    def setUp(self):
+        self.producto = crear_producto(crear_proveedor())
+        self.vendedor = crear_usuario('d_vendedor', 'vendedor', self.PASSWORD)
+        self.cliente = crear_usuario('d_cliente', 'cliente', self.PASSWORD)
+        self.otro = crear_usuario('d_otro', 'cliente', self.PASSWORD)
+        for numero, cliente, estado in (('VEN-D1', self.cliente, 'pendiente'),
+                                        ('VEN-D2', self.otro, 'pendiente'),
+                                        ('VEN-D3', self.otro, 'completada')):
+            Venta.objects.create(numero_venta=numero, cliente=cliente, producto=self.producto,
+                                 cantidad=1, precio_unitario=self.producto.precio_venta, estado=estado)
+
+    def dashboard(self, username):
+        self.client.login(username=username, password=self.PASSWORD)
+        return self.client.get(reverse('dashboard'))
+
+    def test_vendedor_ve_inventario_y_ventas(self):
+        response = self.dashboard('d_vendedor')
+        self.assertEqual(response.context['user_role'], 'vendedor')
+        self.assertEqual(response.context['total_productos'], 1)
+        self.assertEqual(response.context['ventas_pendientes'], 2)
+        self.assertEqual(len(response.context['ultimas_ventas']), 3)  # de todos los clientes
+        self.assertNotContains(response, 'Tus Compras Recientes')
+        self.assertContains(response, reverse('lista_proveedores'))
+        self.assertNotContains(response, reverse('crear_producto'))
+
+    def test_cliente_sigue_viendo_solo_sus_compras(self):
+        response = self.dashboard('d_cliente')
+        self.assertContains(response, 'Tus Compras Recientes')
+        self.assertEqual([v.numero_venta for v in response.context['ultimas_compras']], ['VEN-D1'])
+        self.assertNotContains(response, reverse('lista_proveedores'))
+
+    def test_usuario_sin_rol_ve_aviso_y_ningun_enlace(self):
+        UserRole.objects.filter(user=self.cliente).delete()
+        response = self.dashboard('d_cliente')
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.context['user_role'])
+        self.assertContains(response, 'Tu cuenta no tiene un rol asignado')
+        self.assertNotContains(response, 'Tus Compras Recientes')
+        for nombre in ('lista_productos', 'lista_ventas', 'lista_proveedores'):
+            self.assertNotContains(response, reverse(nombre))

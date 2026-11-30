@@ -80,14 +80,16 @@ def logout_view(request):
 
 @login_required(login_url='login')
 def dashboard(request):
-    """Dashboard principal."""
+    """
+    Dashboard principal, distinto para cada rol (B-09).
+    Sin rol: solo un aviso (M-07); el resto de secciones le están vedadas.
+    """
     user_role = getattr(request.user, 'role', None)
-    
-    context = {
-        'user_role': user_role.role if user_role else 'cliente',
-    }
-    
-    if user_role and user_role.role == 'admin':
+    rol = user_role.role if user_role else None
+
+    context = {'user_role': rol}
+
+    if rol == 'admin':
         context.update({
             'total_productos': Producto.objects.count(),
             'total_proveedores': Proveedor.objects.count(),
@@ -95,11 +97,19 @@ def dashboard(request):
             'ventas_totales': Venta.objects.aggregate(Sum('cantidad'))['cantidad__sum'] or 0,
             'compras_totales': CompraProveedor.objects.filter(estado='recibida').aggregate(Sum('cantidad'))['cantidad__sum'] or 0,
         })
-    else:
+    elif rol == 'vendedor':
         context.update({
-            'ultimas_compras': Venta.objects.filter(cliente=request.user)[:5],
+            'total_productos': Producto.objects.filter(activo=True).count(),
+            'total_proveedores': Proveedor.objects.filter(activo=True).count(),
+            'productos_bajo_stock': Producto.objects.filter(activo=True, stock_actual__lte=10).count(),
+            'ventas_pendientes': Venta.objects.filter(estado='pendiente').count(),
+            'ultimas_ventas': Venta.objects.select_related('producto', 'cliente')[:5],
         })
-    
+    elif rol == 'cliente':
+        context.update({
+            'ultimas_compras': Venta.objects.filter(cliente=request.user).select_related('producto')[:5],
+        })
+
     return render(request, 'core/dashboard.html', context)
 
 
