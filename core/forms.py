@@ -58,6 +58,13 @@ class RegisterForm(UserCreationForm):
             'placeholder': 'Confirmar contraseña'
         })
 
+    def clean_email(self):
+        """S-04: un email solo puede tener una cuenta (sin distinguir mayúsculas)."""
+        email = self.cleaned_data['email'].strip()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError('Ya existe una cuenta con este email.', code='email_repetido')
+        return email
+
 
 class ProveedorForm(forms.ModelForm):
     """Formulario para crear/editar proveedores."""

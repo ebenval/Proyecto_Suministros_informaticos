@@ -1497,3 +1497,35 @@ class TestM09ImagenesDeProducto(TestCase):
     def test_el_input_solo_ofrece_formatos_admitidos(self):
         response = self.client.get(reverse('crear_producto'))
         self.assertContains(response, 'accept="image/jpeg,image/png,image/webp"')
+
+
+class TestS04EmailUnicoEnElRegistro(TestCase):
+    """S-04: el registro aceptaba un email ya usado por otra cuenta."""
+
+    AVISO = 'Ya existe una cuenta con este email.'
+
+    def setUp(self):
+        User.objects.create_user('ana', 'ana@ejemplo.com', 'x')
+
+    def datos(self, username, email):
+        return {'username': username, 'email': email,
+                'password1': 'Clave-Larga-2026', 'password2': 'Clave-Larga-2026'}
+
+    def test_formulario_rechaza_email_repetido_sin_distinguir_mayusculas(self):
+        from core.forms import RegisterForm
+        for email in ('ana@ejemplo.com', 'Ana@Ejemplo.COM', '  ANA@ejemplo.com '):
+            with self.subTest(email=email):
+                form = RegisterForm(data=self.datos('otra', email))
+                self.assertFalse(form.is_valid())
+                self.assertEqual(form.errors['email'], [self.AVISO])
+
+    def test_registro_muestra_el_aviso_y_no_crea_la_cuenta(self):
+        response = self.client.post(reverse('register'), self.datos('otra', 'ANA@ejemplo.com'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.AVISO, count=1)
+        self.assertFalse(User.objects.filter(username='otra').exists())
+
+    def test_email_nuevo_se_registra(self):
+        response = self.client.post(reverse('register'), self.datos('beatriz', 'beatriz@ejemplo.com'))
+        self.assertRedirects(response, reverse('login'), fetch_redirect_response=False)
+        self.assertTrue(User.objects.filter(username='beatriz', email='beatriz@ejemplo.com').exists())

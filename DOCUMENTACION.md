@@ -185,6 +185,7 @@ Igual que Venta pero orientado a compras a proveedores. Incluye `fecha_recepcion
 
 - Login con `AuthenticationForm` personalizado
 - Asignación automática de rol: la señal `post_save` de `core/signals.py` crea el `UserRole` de **todo usuario nuevo**, venga del registro, de `createsuperuser`, del admin de Django o del shell: `admin` si es superusuario y `cliente` en otro caso. Solo actúa al crear el usuario (editarlo después no cambia su rol). La migración `0003` asignó rol a los usuarios que ya existían sin él. Para hacer a alguien vendedor o admin, cambia su rol en `/admin/` → *User roles*
+- Registro: el email es obligatorio y **único** sin distinguir mayúsculas (`Ana@X.com` y `ana@x.com` son el mismo); si ya existe, el formulario muestra *"Ya existe una cuenta con este email."*. Solo se comprueba al registrarse: no afecta a cuentas creadas desde `/admin/` o `createsuperuser`
 - Logout con limpieza de sesión
 - Límite de intentos con `django-axes` en `/login/` y `/admin/login/`: tras 5 fallos seguidos del mismo usuario desde la misma IP, ese usuario queda bloqueado 15 minutos en esa IP (HTTP 429 y la página `core/bloqueado.html`), aunque después acierte la contraseña. Un acierto antes del quinto fallo reinicia el contador. Se bloquea la combinación usuario + IP para que un atacante no pueda dejar sin acceso a otros usuarios ni a toda una oficina detrás de la misma IP. Desbloqueo: `python manage.py axes_reset` (ver README). En los tests está desactivado salvo en los de S-01
 - `@login_required` en todas las vistas protegidas
