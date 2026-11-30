@@ -131,7 +131,15 @@ class Producto(TimeStampedModel):
     
     precio_compra = models.DecimalField(max_digits=10, decimal_places=2)
     precio_venta = models.DecimalField(max_digits=10, decimal_places=2)
-    
+    # B-01: IVA que se repercute al cliente al vender este producto (%).
+    iva = models.DecimalField(
+        'IVA (%)',
+        max_digits=5,
+        decimal_places=2,
+        default=21,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+    )
+
     stock_actual = models.PositiveIntegerField(default=0)
     stock_minimo = models.PositiveIntegerField(default=10)
     ubicacion_almacen = models.CharField(max_length=200, blank=True)
@@ -193,6 +201,16 @@ class Venta(TimeStampedModel):
         validators=[MinValueValidator(0), MaxValueValidator(100)]
     )
     
+    # B-01: IVA del producto en el momento de la venta. Se congela para que
+    # cambiar después el IVA del producto (o del proveedor) no altere ventas hechas.
+    iva_aplicado = models.DecimalField(
+        'IVA aplicado (%)',
+        max_digits=5,
+        decimal_places=2,
+        default=21,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+    )
+
     estado = models.CharField(max_length=20, choices=ESTADOS, default='pendiente')
     fecha_venta = models.DateTimeField(auto_now_add=True)
     
@@ -215,8 +233,8 @@ class Venta(TimeStampedModel):
         return self.total_bruto() - self.total_descuento()
     
     def importe_iva(self):
-        """Cuota de IVA de la venta (sobre el total neto)."""
-        return (self.total_neto() * self.producto.proveedor.iva) / 100
+        """Cuota de IVA de la venta (sobre el total neto), con el IVA guardado en la venta."""
+        return (self.total_neto() * self.iva_aplicado) / 100
 
     def total_con_iva(self):
         return self.total_neto() + self.importe_iva()

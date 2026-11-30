@@ -1049,3 +1049,75 @@ class TestM06ReportesPorUnidadesEImporte(TestCase):
     def test_la_tabla_muestra_los_ingresos(self):
         self.assertContains(self.response, 'Ingresos (sin IVA)')
         self.assertContains(self.response, f'{number_format(Decimal("232.00"), 2)} €')
+
+
+class TestB01IvaDelProductoGuardadoEnLaVenta(_CompraMixin, TestCase):
+    """B-01 (decisión 3): el IVA de la venta salía del PROVEEDOR y se recalculaba
+    siempre. Ahora es Producto.iva (21 por defecto) y se congela en
+    Venta.iva_aplicado al crear la venta."""
+
+    def test_iva_por_defecto_del_producto(self):
+        self.assertEqual(self.producto.iva, Decimal('21'))
+
+    def test_la_compra_guarda_el_iva_del_producto(self):
+        Producto.objects.filter(pk=self.producto.pk).update(iva=Decimal('10'))
+        self.comprar(2)                                       # 2 × 80 = 160
+        venta = Venta.objects.get()
+        self.assertEqual(venta.iva_aplicado, Decimal('10'))
+        self.assertEqual(venta.importe_iva(), Decimal('16'))
+        self.assertEqual(venta.total_con_iva(), Decimal('176'))
+
+    def test_cambios_posteriores_no_alteran_ventas_ya_hechas(self):
+        self.comprar(1)                                       # 80 + 21 % = 96,80
+        Producto.objects.filter(pk=self.producto.pk).update(iva=Decimal('4'))
+        Proveedor.objects.filter(pk=self.proveedor.pk).update(iva=Decimal('10'))
+        venta = Venta.objects.get()
+        self.assertEqual(venta.iva_aplicado, Decimal('21'))
+        self.assertEqual(venta.total_con_iva(), Decimal('96.8'))
+
+    def test_el_detalle_muestra_el_iva_aplicado(self):
+        Producto.objects.filter(pk=self.producto.pk).update(iva=Decimal('10'))
+        self.comprar(1)
+        Proveedor.objects.filter(pk=self.proveedor.pk).update(iva=Decimal('21'))
+        response = self.client.get(reverse('detalle_venta', args=[Venta.objects.get().pk]))
+        self.assertContains(response, f'IVA ({number_format(Decimal("10"), 2)} %)')
+
+    def test_formulario_de_producto(self):
+        from core.forms import ProductoForm
+        datos = {
+            'nombre': 'P', 'numero_referencia': 'REF-IVA', 'descripcion': 'd', 'categoria': 'hardware',
+            'proveedor': self.proveedor.pk, 'precio_compra': '1', 'precio_venta': '2',
+            'stock_actual': '1', 'stock_minimo': '1', 'activo': 'on',
+        }
+        for iva, valido, guardado in (('10', True, Decimal('10')), ('', True, Decimal('21')),
+                                      ('101', False, None), ('-1', False, None)):
+            with self.subTest(iva=iva):
+                form = ProductoForm(data={**datos, 'iva': iva})
+                self.assertEqual(form.is_valid(), valido, form.errors)
+                if valido:
+                    self.assertEqual(form.cleaned_data['iva'], guardado)
+
+
+class TestB01MigracionConservaLosTotales(TestCase):
+    """B-01: la migración de datos copia en cada venta existente el IVA de su
+    proveedor, que era el que usaba total_con_iva(); así el total no cambia
+    aunque un proveedor no tuviera el 21 %."""
+
+    def test_ventas_antiguas_conservan_su_total(self):
+        from django.apps import apps as registro
+        migracion = importlib.import_module('core.migrations.0005_copiar_iva_del_proveedor_a_ventas')
+        proveedor = crear_proveedor()
+        Proveedor.objects.filter(pk=proveedor.pk).update(iva=Decimal('10'))
+        producto = crear_producto(proveedor)
+        cliente = crear_usuario('b01_cli', 'cliente')
+        venta = Venta.objects.create(numero_venta='V-ANTIGUA', cliente=cliente, producto=producto,
+                                     cantidad=3, precio_unitario=Decimal('80'), descuento_aplicado=Decimal('10'))
+        # Estado tras añadir la columna con su valor por defecto (21), antes de copiar:
+        Venta.objects.filter(pk=venta.pk).update(iva_aplicado=Decimal('21'))
+        total_con_la_formula_antigua = Decimal('216') * Decimal('1.10')   # IVA del proveedor (10 %)
+
+        migracion.copiar_iva_del_proveedor(registro, None)
+
+        venta.refresh_from_db()
+        self.assertEqual(venta.iva_aplicado, Decimal('10'))
+        self.assertEqual(venta.total_con_iva(), total_con_la_formula_antigua)

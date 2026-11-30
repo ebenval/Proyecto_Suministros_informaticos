@@ -89,7 +89,7 @@ class ProductoForm(forms.ModelForm):
         model = Producto
         fields = [
             'nombre', 'numero_referencia', 'descripcion', 'categoria', 'proveedor',
-            'precio_compra', 'precio_venta', 'stock_actual', 'stock_minimo',
+            'precio_compra', 'precio_venta', 'iva', 'stock_actual', 'stock_minimo',
             'ubicacion_almacen', 'color', 'especificaciones', 'imagen', 'activo'
         ]
         widgets = {
@@ -100,6 +100,7 @@ class ProductoForm(forms.ModelForm):
             'proveedor': forms.Select(attrs={'class': 'form-control'}),
             'precio_compra': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
             'precio_venta': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
+            'iva': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
             'stock_actual': forms.NumberInput(attrs={'class': 'form-control'}),
             'stock_minimo': forms.NumberInput(attrs={'class': 'form-control'}),
             'ubicacion_almacen': forms.TextInput(attrs={'class': 'form-control'}),
@@ -108,6 +109,16 @@ class ProductoForm(forms.ModelForm):
             'imagen': forms.FileInput(attrs={'class': 'form-control'}),
             'activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # B-01: si se deja vacío se aplica el IVA general (21 %).
+        self.fields['iva'].required = False
+        self.fields['iva'].help_text = 'Si lo dejas vacío se aplica el 21 %.'
+
+    def clean_iva(self):
+        iva = self.cleaned_data.get('iva')
+        return Producto._meta.get_field('iva').default if iva is None else iva
 
 
 class VentaForm(forms.ModelForm):

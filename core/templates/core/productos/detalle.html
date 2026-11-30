@@ -75,6 +75,10 @@
                         <td><strong>Precio de venta</strong></td>
                         <td style="color:#27ae60; font-weight:bold; font-size:1.2rem;">{{ producto.precio_venta }} €</td>
                     </tr>
+                    <tr>
+                        <td><strong>IVA</strong></td>
+                        <td>{{ producto.iva|floatformat:2 }} %</td>
+                    </tr>
                     {% if user.role.role == 'admin' %}
                         {# Solo el admin ve el precio de compra y el margen #}
                         <tr>

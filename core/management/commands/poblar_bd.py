@@ -510,6 +510,7 @@ class Command(BaseCommand):
                         'producto': producto,
                         'cantidad': cantidad,
                         'precio_unitario': producto.precio_venta,
+                        'iva_aplicado': producto.iva,
                         'descuento_aplicado': Decimal(random.choice(['0', '5', '10'])),
                         'estado': 'completada',
                     }

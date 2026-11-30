@@ -402,6 +402,7 @@ def crear_venta(request):
                     cantidad=cantidad,
                     precio_unitario=producto.precio_venta,  # precio oficial del catálogo
                     descuento_aplicado=0,       # sin descuento por defecto
+                    iva_aplicado=producto.iva,  # B-01: IVA del producto, congelado
                     estado='pendiente',         # toda compra empieza como pendiente
                 )
 

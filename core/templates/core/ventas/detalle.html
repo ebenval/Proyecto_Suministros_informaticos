@@ -68,7 +68,7 @@
                     </tr>
                 {% endif %}
                 <tr>
-                    <td><strong>IVA ({{ venta.producto.proveedor.iva }}%)</strong></td>
+                    <td><strong>IVA ({{ venta.iva_aplicado|floatformat:2 }} %)</strong></td>
                     <td>{{ venta.importe_iva|floatformat:2 }} €</td>
                 </tr>
                 <tr>

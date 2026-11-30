@@ -148,7 +148,8 @@ Método destacado: `facturacion_total()` — suma `total_con_iva()` de las compr
 | descripcion | TextField | Descripción detallada |
 | categoria | CharField | hardware/software/accesorios/cables/memorias/fuentes/otros |
 | proveedor | FK(Proveedor) | Proveedor suministrador |
-| precio_compra / precio_venta | DecimalField | Precios |
+| precio_compra / precio_venta | DecimalField | Precios (sin IVA) |
+| iva | DecimalField (0–100, por defecto 21) | % de IVA que se repercute al cliente al vender el producto. En el formulario, si se deja vacío se aplica el 21 % |
 | stock_actual / stock_minimo | PositiveIntegerField | Control de inventario |
 | ubicacion_almacen | CharField | Localización física |
 | color / especificaciones | CharField/TextField | Características adicionales |
@@ -168,6 +169,7 @@ Métodos destacados:
 | cantidad | PositiveIntegerField | Unidades compradas |
 | precio_unitario | DecimalField | Precio en el momento de la venta |
 | descuento_aplicado | DecimalField | % descuento |
+| iva_aplicado | DecimalField (0–100) | IVA del producto **en el momento de la venta**. Se guarda al comprar, así que cambiar después el IVA del producto o del proveedor no altera las ventas ya hechas |
 | estado | CharField | pendiente / completada / cancelada |
 
 Métodos de cálculo: `total_bruto()`, `total_descuento()`, `total_neto()`, `importe_iva()`, `total_con_iva()`
@@ -299,6 +301,15 @@ total_neto  = total_bruto - descuento
 iva         = total_neto * (iva_porcentaje / 100)
 total_final = total_neto + iva
 ```
+
+De dónde sale cada porcentaje:
+
+| Cálculo | Descuento | IVA |
+|---------|-----------|-----|
+| `Venta` (al cliente) | `Venta.descuento_aplicado` | `Venta.iva_aplicado` (copiado de `Producto.iva` al comprar) |
+| `CompraProveedor` (al proveedor) | `Proveedor.descuento_porcentaje` | `Proveedor.iva` |
+
+Las ventas anteriores a este cambio recibieron como `iva_aplicado` el IVA de su proveedor (migración `0005`), que es el que se usaba antes, así que su total no cambia.
 
 ### Descuento de stock atómico al comprar
 ```python
