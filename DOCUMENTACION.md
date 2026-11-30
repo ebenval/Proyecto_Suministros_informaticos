@@ -138,7 +138,7 @@ Clase base heredada por todos los modelos. Añade automáticamente `created_at` 
 | iva | DecimalField | % IVA aplicado (default 21%) |
 | activo | BooleanField | Estado del proveedor |
 
-Método destacado: `facturacion_total()` — suma el total de todas las compras recibidas usando `aggregate(Sum())` directamente en la BD.
+Método destacado: `facturacion_total()` — suma `total_con_iva()` de las compras en estado `recibida` (bruto − descuento del proveedor + IVA del proveedor), redondeado al céntimo. Las compras pendientes y canceladas no cuentan. Ejemplo: 5 uds × 50 € con 10 % de descuento y 21 % de IVA → 272,25 €.
 
 #### Producto
 | Campo | Tipo | Descripción |

@@ -888,3 +888,45 @@ class TestM10DependenciasFijadas(SimpleTestCase):
         for paquete, esperada in self.ESPERADAS.items():
             with self.subTest(paquete=paquete):
                 self.assertEqual(version(paquete), esperada)
+
+
+# ===========================================================================
+# PR-6 — Cálculos de negocio
+# ===========================================================================
+
+from core.models import CompraProveedor, Proveedor
+
+
+class TestM02FacturacionTotal(TestCase):
+    """M-02: facturacion_total sumaba precio_unitario (5 × 50 € → 50).
+    Decisión 2: suma de total_con_iva() de las compras 'recibida'."""
+
+    def setUp(self):
+        self.proveedor = crear_proveedor()
+        Proveedor.objects.filter(pk=self.proveedor.pk).update(descuento_porcentaje=Decimal('10'))
+        self.proveedor.refresh_from_db()
+        self.producto = crear_producto(self.proveedor)
+
+    def compra(self, factura, cantidad, precio, estado='recibida'):
+        return CompraProveedor.objects.create(
+            numero_factura=factura, proveedor=self.proveedor, producto=self.producto,
+            cantidad=cantidad, precio_unitario=Decimal(precio), estado=estado)
+
+    def test_una_compra_con_descuento_e_iva(self):
+        self.compra('F1', 5, '50.00')  # 250 − 10 % = 225 + 21 % = 272,25
+        self.assertEqual(self.proveedor.facturacion_total(), Decimal('272.25'))
+
+    def test_solo_cuentan_las_recibidas_y_se_redondea_al_centimo(self):
+        self.compra('F1', 5, '50.00')
+        self.compra('F2', 2, '10.10')             # 20,20 → 18,18 → 21,9978
+        self.compra('F3', 100, '9.99', 'pendiente')
+        self.compra('F4', 100, '9.99', 'cancelada')
+        self.assertEqual(self.proveedor.facturacion_total(), Decimal('294.25'))
+
+    def test_coincide_con_la_suma_de_total_con_iva(self):
+        compras = [self.compra('F1', 3, '19.99'), self.compra('F2', 7, '3.33')]
+        esperado = sum(c.total_con_iva() for c in compras).quantize(Decimal('0.01'))
+        self.assertEqual(self.proveedor.facturacion_total(), esperado)
+
+    def test_sin_compras_es_cero(self):
+        self.assertEqual(self.proveedor.facturacion_total(), Decimal('0.00'))

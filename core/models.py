@@ -3,11 +3,15 @@ Modelos de la aplicación core - Gestión de Suministros Informáticos.
 """
 
 import secrets
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
+
+
+CENTIMO = Decimal('0.01')
 
 
 class TimeStampedModel(models.Model):
@@ -75,12 +79,16 @@ class Proveedor(TimeStampedModel):
         return self.nombre_empresa
     
     def facturacion_total(self):
-        """Suma total de compras recibidas de este proveedor."""
-        from django.db.models import Sum
-        resultado = self.compras.filter(estado='recibida').aggregate(
-            total=Sum('precio_unitario')
+        """
+        Importe total facturado por el proveedor: suma de total_con_iva()
+        (bruto − descuento del proveedor + IVA) de las compras 'recibida',
+        redondeada al céntimo. Las pendientes y canceladas no cuentan (M-02).
+        """
+        total = sum(
+            (compra.total_con_iva() for compra in self.compras.filter(estado='recibida')),
+            Decimal('0'),
         )
-        return resultado['total'] or 0
+        return total.quantize(CENTIMO, rounding=ROUND_HALF_UP)
 
     class Meta:
         verbose_name = "Proveedor"

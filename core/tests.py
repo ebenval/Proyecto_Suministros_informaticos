@@ -212,8 +212,9 @@ class TestModeloProveedor(TestCase):
 
     def test_facturacion_total_con_compras(self):
         """
-        Con una compra recibida de 5 uds × 50€ = 250€,
-        la facturación total debe ser 250€.
+        Con una compra recibida de 5 uds × 50€ = 250€, menos el 5 % de
+        descuento del proveedor (237,50€) y más el 21 % de IVA, la
+        facturación total es 287,375 → 287,38€ (M-02, decisión 2).
         """
         producto = crear_producto(self.proveedor)
         CompraProveedor.objects.create(
@@ -224,7 +225,7 @@ class TestModeloProveedor(TestCase):
             precio_unitario=Decimal('50.00'),
             estado='recibida',
         )
-        self.assertEqual(self.proveedor.facturacion_total(), Decimal('50.00'))
+        self.assertEqual(self.proveedor.facturacion_total(), Decimal('287.38'))
 
 
 # ===========================================================================
