@@ -432,7 +432,7 @@ class TestB12VentanaDeDatosSembrados(TestCase):
         import json
         self.client.force_login(User.objects.get(username='admin'))
         response = self.client.get(reverse('reportes'))
-        ventas = json.loads(response.context['grafica_ventas'])
+        ventas = datos_grafica_html(response.content.decode())['ventas']
         self.assertEqual(len(ventas), 12)
         self.assertTrue(all(v > 0 for v in ventas), ventas)
 
@@ -1281,7 +1281,7 @@ class TestA05GraficaDeReportes(_EstadosVentaMixin, TestCase):
     def datos_grafica(self):
         self.como('est_admin')
         html = self.client.get(reverse('reportes')).content.decode()
-        return json.loads(re.search(r"const datosVentas = JSON\.parse\('(\[.*?\])'\);", html).group(1))
+        return datos_grafica_html(html)['ventas']
 
     def test_pendiente_no_cuenta_y_completada_si(self):
         self.assertEqual(self.datos_grafica()[-1], 0)
@@ -1633,3 +1633,34 @@ class TestM11LogoutPorPostYMenu(TestCase):
         self.assertIn(f'href="{reverse("register")}"', menu)
         self.assertNotIn('nav-logout', menu)
         self.assertNotIn('href="/admin/"', menu)
+
+
+def datos_grafica_html(html):
+    """Datos de la gráfica tal como los recibe el navegador (bloque json_script)."""
+    bloque = re.search(r'<script id="datos-grafica" type="application/json">(.*?)</script>', html, re.S)
+    if bloque is None:
+        raise AssertionError('No hay <script id="datos-grafica" type="application/json"> en la página')
+    return json.loads(bloque.group(1))
+
+
+class TestB02DatosDeLaGraficaConJsonScript(TestCase):
+    """B-02: los datos se incrustaban con JSON.parse('{{ ...|safe }}'): una
+    comilla o un </script> rompía la página o abría un XSS."""
+
+    def setUp(self):
+        self.client.force_login(crear_usuario('b02_admin', 'admin'))
+
+    def test_datos_en_un_bloque_json_script(self):
+        html = self.client.get(reverse('reportes')).content.decode()
+        datos = datos_grafica_html(html)
+        self.assertEqual(sorted(datos), ['compras', 'etiquetas', 'ventas'])
+        self.assertEqual([len(v) for v in datos.values()], [12, 12, 12])
+        self.assertNotIn("JSON.parse('", html)
+
+    def test_etiquetas_peligrosas_no_rompen_la_pagina(self):
+        etiquetas = ["</script><script>alert('xss')</script>", "O'Reilly \"2026\""] + ['x'] * 10
+        with mock.patch('core.views._obtener_datos_evolucion_mensual',
+                        return_value=(etiquetas, [1] * 12, [2] * 12)):
+            html = self.client.get(reverse('reportes')).content.decode()
+        self.assertNotIn("<script>alert('xss')</script>", html)
+        self.assertEqual(datos_grafica_html(html)['etiquetas'], etiquetas)

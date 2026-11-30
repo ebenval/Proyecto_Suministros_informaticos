@@ -97,10 +97,14 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 
+{{ datos_grafica|json_script:"datos-grafica" }}
+
 <script>
-    const etiquetas   = JSON.parse('{{ grafica_etiquetas|safe }}');
-    const datosVentas = JSON.parse('{{ grafica_ventas|safe }}');
-    const datosCompras= JSON.parse('{{ grafica_compras|safe }}');
+    // B-02: datos leídos del bloque JSON escapado por Django (json_script)
+    const datosGrafica = JSON.parse(document.getElementById('datos-grafica').textContent);
+    const etiquetas    = datosGrafica.etiquetas;
+    const datosVentas  = datosGrafica.ventas;
+    const datosCompras = datosGrafica.compras;
 
     const ctx = document.getElementById('graficaEvolucion').getContext('2d');
 

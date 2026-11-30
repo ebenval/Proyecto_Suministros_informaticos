@@ -12,7 +12,6 @@ from django.db import transaction
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum, Q
 from django.http import JsonResponse
 from django.utils import timezone
-import json                          # NUEVO: para serializar datos a JSON
 import datetime                      # NUEVO: para trabajar con fechas
 
 from .auth import requiere_rol
@@ -355,18 +354,18 @@ def reportes(request):
     # --- NUEVO: datos para la gráfica de evolución mensual ---
     etiquetas, datos_ventas, datos_compras = _obtener_datos_evolucion_mensual()
 
-    # json.dumps() convierte la lista Python a una cadena JSON válida para JavaScript
-    # Ejemplo: ["Ene 2025", "Feb 2025"] → '["Ene 2025", "Feb 2025"]'
-    # ensure_ascii=False permite caracteres como tildes y ñ sin escapar
     context = {
         'ventas_por_categoria': ventas_por_categoria,
         'productos_populares': productos_populares,
         'productos_bajo_stock': productos_bajo_stock,
 
-        # Pasamos los datos como JSON para que JavaScript pueda leerlos directamente
-        'grafica_etiquetas': json.dumps(etiquetas, ensure_ascii=False),
-        'grafica_ventas': json.dumps(datos_ventas),
-        'grafica_compras': json.dumps(datos_compras),
+        # B-02: la plantilla los incrusta con |json_script (JSON escapado
+        # dentro de <script type="application/json">), no con JSON.parse('...|safe').
+        'datos_grafica': {
+            'etiquetas': etiquetas,
+            'ventas': datos_ventas,
+            'compras': datos_compras,
+        },
     }
     return render(request, 'core/reportes.html', context)
 
