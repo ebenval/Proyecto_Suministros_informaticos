@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.views.decorators.http import require_http_methods
 from django.db import transaction
-from django.db.models import F, Sum, Count, Q
+from django.db.models import DecimalField, ExpressionWrapper, F, Sum, Q
 from django.http import JsonResponse
 from django.utils import timezone
 import json                          # NUEVO: para serializar datos a JSON
@@ -327,14 +327,22 @@ def _obtener_datos_evolucion_mensual():
 def reportes(request):
     """Vista de reportes y estadísticas."""
     # --- Datos existentes ---
-    ventas_por_categoria = Venta.objects.values('producto__categoria').annotate(
+    # M-06: solo ventas completadas; unidades = Sum(cantidad) e ingresos =
+    # importe neto (cantidad × precio − descuento de la venta, sin IVA).
+    importe_neto = ExpressionWrapper(
+        F('cantidad') * F('precio_unitario') * (100 - F('descuento_aplicado')) / 100,
+        output_field=DecimalField(max_digits=14, decimal_places=2),
+    )
+    ventas_por_categoria = Venta.objects.filter(estado='completada').values(
+        'producto__categoria'
+    ).annotate(
         total=Sum('cantidad'),
-        ingresos=Sum('cantidad')
-    ).order_by('-total')
-    
+        ingresos=Sum(importe_neto),
+    ).order_by('-total', 'producto__categoria')
+
     productos_populares = Producto.objects.annotate(
-        vendidas=Count('venta')
-    ).filter(vendidas__gt=0).order_by('-vendidas')[:10]
+        vendidas=Sum('venta__cantidad', filter=Q(venta__estado='completada'))
+    ).filter(vendidas__gt=0).select_related('proveedor').order_by('-vendidas', 'nombre')[:10]
     
     productos_bajo_stock = Producto.objects.bajo_stock().select_related('proveedor')
 

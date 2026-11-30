@@ -1007,3 +1007,45 @@ class TestM05DashboardSoloVentasCompletadas(TestCase):
         self.assertEqual(response.context['ventas_totales'], 3)
         self.assertContains(response, '<h3>3</h3>', html=True)
         self.assertContains(response, 'Unidades Vendidas (completadas)')
+
+
+class TestM06ReportesPorUnidadesEImporte(TestCase):
+    """M-06: "Más vendidos" contaba filas de venta (Count) e "ingresos" era
+    Sum('cantidad'); ninguno filtraba por estado."""
+
+    def setUp(self):
+        proveedor = crear_proveedor()
+        self.a = crear_producto(proveedor, referencia='A')        # hardware, 80 €
+        self.b = crear_producto(proveedor, referencia='B')
+        Producto.objects.filter(pk=self.b.pk).update(categoria='software', nombre='Producto B')
+        self.c = crear_producto(proveedor, referencia='C')        # solo cancelada
+        cliente = crear_usuario('m06_cli', 'cliente')
+        n = iter(range(100))
+
+        def venta(producto, cantidad, precio, estado='completada', dto='0'):
+            Venta.objects.create(numero_venta=f'V{next(n)}', cliente=cliente, producto=producto,
+                                 cantidad=cantidad, precio_unitario=Decimal(precio),
+                                 descuento_aplicado=Decimal(dto), estado=estado)
+
+        venta(self.a, 1, '80.00')
+        venta(self.a, 1, '80.00')
+        venta(self.a, 1, '80.00', dto='10')    # 72 €
+        venta(self.a, 50, '80.00', 'cancelada')
+        venta(self.a, 20, '80.00', 'pendiente')
+        venta(self.b, 10, '10.00')            # 1 fila, 10 unidades
+        venta(self.c, 99, '1.00', 'cancelada')
+        self.client.force_login(crear_usuario('m06_admin', 'admin'))
+        self.response = self.client.get(reverse('reportes'))
+
+    def test_mas_vendidos_por_unidades_completadas(self):
+        ranking = [(p.numero_referencia, p.vendidas) for p in self.response.context['productos_populares']]
+        self.assertEqual(ranking, [('B', 10), ('A', 3)])
+
+    def test_ventas_por_categoria_con_ingresos(self):
+        filas = [(f['producto__categoria'], f['total'], Decimal(f['ingresos']).quantize(Decimal('0.01')))
+                 for f in self.response.context['ventas_por_categoria']]
+        self.assertEqual(filas, [('software', 10, Decimal('100.00')), ('hardware', 3, Decimal('232.00'))])
+
+    def test_la_tabla_muestra_los_ingresos(self):
+        self.assertContains(self.response, 'Ingresos (sin IVA)')
+        self.assertContains(self.response, f'{number_format(Decimal("232.00"), 2)} €')

@@ -236,9 +236,9 @@ def lista_proveedores(request):
 - Gráfica de evolución mensual (últimos 12 meses) con Chart.js:
   - Línea morada: unidades vendidas (estado completada)
   - Línea verde: unidades compradas a proveedores (estado recibida)
-- Tabla de productos con stock bajo y acceso directo a edición
-- Top 10 productos más vendidos
-- Ventas agrupadas por categoría
+- Tabla de productos con stock bajo (`Producto.objects.bajo_stock()`) y acceso directo a edición
+- Top 10 productos más vendidos, ordenados por **unidades** de ventas completadas
+- Ventas agrupadas por categoría (solo completadas): unidades e ingresos netos sin IVA (`cantidad × precio_unitario − descuento de la venta`)
 
 ### 7. Alertas de Stock
 

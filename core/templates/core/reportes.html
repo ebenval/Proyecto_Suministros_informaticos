@@ -46,6 +46,7 @@
 
         <div class="report-section">
             <h3>🔥 Productos Más Vendidos</h3>
+            <p class="report-desc">Unidades de ventas completadas.</p>
             <table class="table">
                 <thead>
                     <tr>
@@ -74,7 +75,8 @@
                 <thead>
                     <tr>
                         <th>Categoría</th>
-                        <th>Total Vendido</th>
+                        <th>Unidades Vendidas</th>
+                        <th>Ingresos (sin IVA)</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -82,9 +84,10 @@
                         <tr>
                             <td>{{ venta.producto__categoria|upper }}</td>
                             <td>{{ venta.total }} unidades</td>
+                            <td>{{ venta.ingresos|floatformat:2 }} €</td>
                         </tr>
                     {% empty %}
-                        <tr><td colspan="2">No hay datos de ventas.</td></tr>
+                        <tr><td colspan="3">No hay datos de ventas.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
