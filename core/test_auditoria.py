@@ -1288,3 +1288,107 @@ class TestA05GraficaDeReportes(_EstadosVentaMixin, TestCase):
     def test_cancelada_no_cuenta(self):
         self.cambiar('cancelada')
         self.assertEqual(self.datos_grafica()[-1], 0)
+
+
+# ===========================================================================
+# PR-8 — Validación de formularios
+# ===========================================================================
+
+from django.core.exceptions import ValidationError
+
+from core.forms import ProductoForm
+from core.models import AVISO_VENTA_CON_PERDIDAS
+
+
+def datos_producto(proveedor, **extra):
+    datos = {
+        'nombre': 'Monitor', 'numero_referencia': 'REF-M08', 'descripcion': 'd', 'categoria': 'hardware',
+        'proveedor': proveedor.pk, 'precio_compra': '100.00', 'precio_venta': '150.00', 'iva': '21',
+        'stock_actual': '5', 'stock_minimo': '1', 'activo': 'on',
+    }
+    datos.update(extra)
+    return datos
+
+
+class TestM08PreciosNoNegativos(TestCase):
+    """M-08: ProductoForm aceptaba precios negativos."""
+
+    def setUp(self):
+        self.proveedor = crear_proveedor()
+
+    def test_precios_negativos_invalidos(self):
+        for campo in ('precio_compra', 'precio_venta'):
+            with self.subTest(campo=campo):
+                form = ProductoForm(data=datos_producto(self.proveedor, **{campo: '-0.01'}))
+                self.assertFalse(form.is_valid())
+                self.assertIn(campo, form.errors)
+
+    def test_precio_cero_valido(self):
+        form = ProductoForm(data=datos_producto(self.proveedor, precio_compra='0', precio_venta='0'))
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_el_modelo_tambien_lo_rechaza(self):
+        """El admin de Django valida con full_clean(): los validadores van en el modelo."""
+        producto = crear_producto(self.proveedor)
+        producto.precio_venta = Decimal('-1')
+        with self.assertRaises(ValidationError) as ctx:
+            producto.full_clean()
+        self.assertIn('precio_venta', ctx.exception.message_dict)
+
+    def test_la_vista_muestra_el_error(self):
+        self.client.force_login(crear_usuario('m08_admin', 'admin'))
+        response = self.client.post(reverse('crear_producto'), datos_producto(self.proveedor, precio_venta='-5'))
+        self.assertEqual(response.status_code, 200)
+        from django.core.validators import MinValueValidator
+        self.assertContains(response, str(MinValueValidator.message) % {'limit_value': 0})  # en el idioma activo
+        self.assertFalse(Producto.objects.filter(numero_referencia='REF-M08').exists())
+
+
+class TestM08AvisoVentaPorDebajoDeCompra(TestCase):
+    """M-08 (decisión 5): venta < compra no bloquea, pero avisa al admin en el
+    formulario y en el detalle. Vendedor y cliente no ven el aviso."""
+
+    def setUp(self):
+        self.proveedor = crear_proveedor()
+        self.admin = crear_usuario('m08_admin', 'admin')
+        self.client.force_login(self.admin)
+
+    def test_se_guarda_y_avisa_tras_guardar(self):
+        response = self.client.post(reverse('crear_producto'),
+                                    datos_producto(self.proveedor, precio_compra='100', precio_venta='10'),
+                                    follow=True)
+        producto = Producto.objects.get(numero_referencia='REF-M08')
+        self.assertEqual(producto.precio_venta, Decimal('10'))
+        self.assertIn('class="alert alert-warning">' + AVISO_VENTA_CON_PERDIDAS, response.content.decode())
+
+    def test_sin_aviso_si_venta_igual_o_mayor(self):
+        for venta in ('100', '150'):
+            with self.subTest(venta=venta):
+                Producto.objects.filter(numero_referencia='REF-M08').delete()
+                response = self.client.post(reverse('crear_producto'),
+                                            datos_producto(self.proveedor, precio_compra='100', precio_venta=venta),
+                                            follow=True)
+                self.assertNotContains(response, AVISO_VENTA_CON_PERDIDAS)
+
+    def test_el_formulario_de_edicion_avisa(self):
+        producto = crear_producto(self.proveedor)
+        Producto.objects.filter(pk=producto.pk).update(precio_venta=Decimal('10'))
+        response = self.client.get(reverse('editar_producto', args=[producto.pk]))
+        self.assertContains(response, AVISO_VENTA_CON_PERDIDAS, count=1)
+
+    def test_el_formulario_avisa_al_volver_con_errores(self):
+        """Si hay otro error, el aviso se ve junto a él antes de guardar."""
+        response = self.client.post(reverse('crear_producto'),
+                                    datos_producto(self.proveedor, precio_compra='100', precio_venta='10', nombre=''))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, AVISO_VENTA_CON_PERDIDAS, count=1)
+
+    def test_detalle_solo_avisa_al_admin(self):
+        producto = crear_producto(self.proveedor)
+        Producto.objects.filter(pk=producto.pk).update(precio_venta=Decimal('10'))
+        url = reverse('detalle_producto', args=[producto.pk])
+        self.assertContains(self.client.get(url), AVISO_VENTA_CON_PERDIDAS, count=1)
+        for rol in ('vendedor', 'cliente'):
+            with self.subTest(rol=rol):
+                self.client.force_login(crear_usuario(f'm08_{rol}', rol))
+                self.assertNotContains(self.client.get(url), AVISO_VENTA_CON_PERDIDAS)

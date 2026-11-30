@@ -13,6 +13,9 @@ from django.utils import timezone
 
 CENTIMO = Decimal('0.01')
 
+# M-08 (decisión 5): aviso, sin bloquear, cuando el precio de venta es menor que el de compra.
+AVISO_VENTA_CON_PERDIDAS = 'El precio de venta es inferior al precio de compra: este producto se vende con pérdidas.'
+
 
 class TimeStampedModel(models.Model):
     """
@@ -129,8 +132,9 @@ class Producto(TimeStampedModel):
     categoria = models.CharField(max_length=50, choices=CATEGORIAS)
     proveedor = models.ForeignKey(Proveedor, on_delete=models.PROTECT, related_name='productos')
     
-    precio_compra = models.DecimalField(max_digits=10, decimal_places=2)
-    precio_venta = models.DecimalField(max_digits=10, decimal_places=2)
+    # M-08: sin precios negativos (validan el formulario y el admin).
+    precio_compra = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0)])
+    precio_venta = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0)])
     # B-01: IVA que se repercute al cliente al vender este producto (%).
     iva = models.DecimalField(
         'IVA (%)',
@@ -160,6 +164,13 @@ class Producto(TimeStampedModel):
         Mismo criterio que Producto.objects.bajo_stock() (M-04)."""
         return self.stock_actual * 10 <= self.stock_minimo * 9
     
+    def aviso_margen(self):
+        """M-08: texto de aviso si se vende por debajo del precio de compra; '' si no."""
+        if self.precio_venta is not None and self.precio_compra is not None \
+                and self.precio_venta < self.precio_compra:
+            return AVISO_VENTA_CON_PERDIDAS
+        return ''
+
     def margen_beneficio(self):
         """Calcula el margen de beneficio en porcentaje."""
         if self.precio_compra == 0:

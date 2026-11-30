@@ -148,7 +148,7 @@ Método destacado: `facturacion_total()` — suma `total_con_iva()` de las compr
 | descripcion | TextField | Descripción detallada |
 | categoria | CharField | hardware/software/accesorios/cables/memorias/fuentes/otros |
 | proveedor | FK(Proveedor) | Proveedor suministrador |
-| precio_compra / precio_venta | DecimalField | Precios (sin IVA) |
+| precio_compra / precio_venta | DecimalField (≥ 0) | Precios (sin IVA). Si `precio_venta < precio_compra` se permite guardar, pero el admin ve un aviso de venta con pérdidas al guardar, en el formulario de edición y en el detalle del producto (vendedor y cliente no lo ven) |
 | iva | DecimalField (0–100, por defecto 21) | % de IVA que se repercute al cliente al vender el producto. En el formulario, si se deja vacío se aplica el 21 % |
 | stock_actual / stock_minimo | PositiveIntegerField | Control de inventario |
 | ubicacion_almacen | CharField | Localización física |

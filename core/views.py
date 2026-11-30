@@ -166,8 +166,10 @@ def crear_producto(request):
     if request.method == 'POST':
         form = ProductoForm(request.POST, request.FILES)
         if form.is_valid():
-            form.save()
+            producto = form.save()
             messages.success(request, 'Producto creado exitosamente')
+            if producto.aviso_margen():
+                messages.warning(request, producto.aviso_margen())  # M-08: avisa, no bloquea
             return redirect('lista_productos')
     else:
         form = ProductoForm()

@@ -11,6 +11,11 @@
 
     <h2 style="margin-bottom:1.5rem;">{{ titulo }}</h2>
 
+    {# M-08: aviso (no bloquea) si el precio de venta es menor que el de compra #}
+    {% if form.aviso_margen %}
+        <div class="alert alert-warning">{{ form.aviso_margen }}</div>
+    {% endif %}
+
 
     <form method="POST" enctype="multipart/form-data">
         {% csrf_token %}

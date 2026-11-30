@@ -120,6 +120,23 @@ class ProductoForm(forms.ModelForm):
         iva = self.cleaned_data.get('iva')
         return Producto._meta.get_field('iva').default if iva is None else iva
 
+    @property
+    def aviso_margen(self):
+        """
+        M-08 (decisión 5): aviso, sin bloquear, si venta < compra. Con datos
+        enviados usa los precios del formulario; si no, los del producto.
+        """
+        if self.is_bound:
+            compra = self.fields['precio_compra'].widget.value_from_datadict(self.data, self.files, self.add_prefix('precio_compra'))
+            venta = self.fields['precio_venta'].widget.value_from_datadict(self.data, self.files, self.add_prefix('precio_venta'))
+            try:
+                compra = self.fields['precio_compra'].clean(compra)
+                venta = self.fields['precio_venta'].clean(venta)
+            except forms.ValidationError:
+                return ''
+            return Producto(precio_compra=compra, precio_venta=venta).aviso_margen()
+        return self.instance.aviso_margen() if self.instance.pk else ''
+
 
 class VentaForm(forms.ModelForm):
     """Formulario para crear/editar ventas."""

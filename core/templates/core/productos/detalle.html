@@ -81,6 +81,9 @@
                     </tr>
                     {% if user.role.role == 'admin' %}
                         {# Solo el admin ve el precio de compra y el margen #}
+                        {% if producto.aviso_margen %}
+                            <tr><td colspan="2"><div class="alert alert-warning">{{ producto.aviso_margen }}</div></td></tr>
+                        {% endif %}
                         <tr>
                             <td><strong>Precio de compra</strong></td>
                             <td>{{ producto.precio_compra }} €</td>
