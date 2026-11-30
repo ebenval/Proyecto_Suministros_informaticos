@@ -11,6 +11,7 @@ from pathlib import Path
 from django.conf import settings
 from django.test import SimpleTestCase, override_settings
 from django.urls import clear_url_caches
+from django.utils import timezone
 
 import mysite.urls
 
@@ -413,13 +414,27 @@ class TestB12VentanaDeDatosSembrados(TestCase):
         poblar()
 
     def test_ventas_cubren_los_12_meses_de_la_grafica(self):
-        meses = {(f.year, f.month) for f in Venta.objects.values_list('fecha_venta', flat=True)}
+        # Mes en hora local (B-11): la BD devuelve UTC y el día 1 a las 00:00 en
+        # Madrid es el día anterior en UTC.
+        meses = {(f.year, f.month) for f in map(timezone.localtime, Venta.objects.values_list('fecha_venta', flat=True))}
         self.assertEqual(meses, set(self.ultimos_meses(12)))
 
     def test_compras_dentro_de_la_ventana_e_incluyen_el_mes_actual(self):
         from core.models import CompraProveedor
-        meses = {(f.year, f.month) for f in CompraProveedor.objects.values_list('fecha_compra', flat=True)}
+        # Mes en hora local (B-11): la BD devuelve UTC y el día 1 a las 00:00 en
+        # Madrid es el día anterior en UTC.
+        meses = {(f.year, f.month) for f in map(timezone.localtime, CompraProveedor.objects.values_list('fecha_compra', flat=True))}
         self.assertEqual(meses, set(self.ultimos_meses(6)))
+
+    def test_dia_1_a_medianoche_cuenta_en_su_mes(self):
+        """Con todas las fechas sembradas en el día 1 a las 00:00 (hora de Madrid)
+        la ventana sigue cuadrando; antes de B-11 el test lo veía en el mes anterior."""
+        Venta.objects.all().delete()
+        CompraProveedor.objects.all().delete()
+        with mock.patch('core.management.commands.poblar_bd.random.randint', side_effect=lambda a, b: a):
+            poblar()
+        meses = {(f.year, f.month) for f in map(timezone.localtime, Venta.objects.values_list('fecha_venta', flat=True))}
+        self.assertEqual(meses, set(self.ultimos_meses(12)))
 
     def test_sin_fechas_futuras(self):
         from django.utils import timezone
