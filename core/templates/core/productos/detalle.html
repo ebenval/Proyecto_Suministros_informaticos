@@ -50,6 +50,7 @@
         {# Columna derecha: información del producto #}
         <div>
             <h2 style="margin-bottom:0.5rem;">{{ producto.nombre }}</h2>
+            {% if not producto.activo %}<p class="alert alert-warning">Producto inactivo: no aparece en el catálogo ni se puede comprar.</p>{% endif %}
             <p style="color:#7f8c8d; margin-bottom:1rem;">Referencia: <strong>{{ producto.numero_referencia }}</strong></p>
 
             <span class="categoria" style="background:#ecf0f1; padding:0.3rem 0.6rem; border-radius:4px; font-size:0.9rem;">

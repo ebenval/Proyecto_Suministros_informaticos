@@ -17,6 +17,9 @@
                 {% endfor %}
             </select>
             <label><input type="checkbox" name="bajo_stock"{% if bajo_stock %} checked{% endif %}> Stock Bajo</label>
+            {% if es_admin %}
+                <label><input type="checkbox" name="inactivos"{% if mostrar_inactivos %} checked{% endif %}> Incluir inactivos</label>
+            {% endif %}
             <button type="submit" class="btn btn-primary">Filtrar</button>
         </form>
     </div>
@@ -31,6 +34,7 @@
                 {% endif %}
                 <div class="producto-info">
                     <h3>{{ producto.nombre }}</h3>
+                    {% if not producto.activo %}<span class="etiqueta-inactivo">Inactivo</span>{% endif %}
                     <p class="referencia">{{ producto.numero_referencia }}</p>
                     <p class="categoria">{{ producto.get_categoria_display }}</p>
                     <p class="precio">{{ producto.precio_venta|floatformat:2 }} €</p>

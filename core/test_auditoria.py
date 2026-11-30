@@ -1975,7 +1975,7 @@ class TestB03NumeroDeConsultas(TestCase):
     CONSULTAS = {
         ('admin', 'dashboard'): 8,
         ('admin', 'lista_productos'): 5,
-        ('admin', 'detalle_producto'): 5,
+        ('admin', 'detalle_producto'): 4,  # B-04: select_related('proveedor')
         ('admin', 'lista_proveedores'): 5,
         ('admin', 'detalle_proveedor'): 6,
         ('admin', 'lista_ventas'): 5,
@@ -2050,3 +2050,65 @@ class TestB03Paginacion(TestCase):
         poblar_volumen(300, prefijo='prov')  # 30 proveedores más (36 en total)
         response = self.client.get(reverse('lista_proveedores'), {'page': 2})
         self.assertEqual(self.filas(response, 'proveedores'), Proveedor.objects.filter(activo=True).count() - 25)
+
+
+class TestB04ProductosInactivos(TestCase):
+    """B-04: el admin podía editar un producto inactivo pero al guardar acababa
+    en un 404 (el detalle solo mostraba activos), y los enlaces de reportes a
+    productos inactivos también daban 404. Tampoco había forma de llegar a un
+    producto inactivo desde el catálogo para reactivarlo."""
+
+    def setUp(self):
+        self.proveedor = crear_proveedor()
+        self.inactivo = crear_producto(self.proveedor, referencia='INACTIVO')
+        Producto.objects.filter(pk=self.inactivo.pk).update(activo=False)
+        self.activo = crear_producto(self.proveedor, referencia='ACTIVO')
+        self.admin = crear_usuario('b04_admin', 'admin')
+        self.client.force_login(self.admin)
+        self.detalle = reverse('detalle_producto', args=[self.inactivo.pk])
+
+    def test_el_admin_ve_el_detalle_de_un_inactivo(self):
+        response = self.client.get(self.detalle)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Producto inactivo', count=1)
+        self.assertNotContains(self.client.get(reverse('detalle_producto', args=[self.activo.pk])), 'Producto inactivo')
+
+    def test_vendedor_y_cliente_reciben_404(self):
+        for rol in ('vendedor', 'cliente'):
+            with self.subTest(rol=rol):
+                self.client.force_login(crear_usuario(f'b04_{rol}', rol))
+                self.assertEqual(self.client.get(self.detalle).status_code, 404)
+
+    def test_guardar_un_inactivo_no_acaba_en_404(self):
+        datos = datos_producto(self.proveedor, numero_referencia='INACTIVO', nombre='Renombrado')
+        datos.pop('activo')  # casilla sin marcar: sigue inactivo
+        response = self.client.post(reverse('editar_producto', args=[self.inactivo.pk]), datos, follow=True)
+        self.assertEqual(response.redirect_chain, [(self.detalle, 302)])
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Renombrado')
+
+    def test_enlace_de_reportes_a_un_inactivo(self):
+        cliente = crear_usuario('b04_cli', 'cliente')
+        Venta.objects.create(numero_venta='V-B04', cliente=cliente, producto=self.inactivo, cantidad=3,
+                             precio_unitario=Decimal('80'), estado='completada')
+        html = self.client.get(reverse('reportes')).content.decode()
+        self.assertIn('INACTIVO', ' '.join(p.numero_referencia for p in Producto.objects.filter(venta__isnull=False)))
+        enlaces = re.findall(r'href="(/productos/\d+/)"', html)
+        self.assertIn(self.detalle, enlaces)
+        for enlace in set(enlaces):
+            with self.subTest(enlace=enlace):
+                self.assertEqual(self.client.get(enlace).status_code, 200)
+
+    def test_el_admin_puede_listar_los_inactivos(self):
+        refs = lambda r: {p.numero_referencia for p in r.context['productos']}
+        self.assertEqual(refs(self.client.get(reverse('lista_productos'))), {'ACTIVO'})
+        response = self.client.get(reverse('lista_productos'), {'inactivos': 'on'})
+        self.assertEqual(refs(response), {'ACTIVO', 'INACTIVO'})
+        self.assertContains(response, 'name="inactivos"')
+        self.assertContains(response, '<span class="etiqueta-inactivo">Inactivo</span>', count=1, html=True)
+
+    def test_otros_roles_no_pueden_listar_inactivos(self):
+        self.client.force_login(crear_usuario('b04_cli2', 'cliente'))
+        response = self.client.get(reverse('lista_productos'), {'inactivos': 'on'})
+        self.assertEqual({p.numero_referencia for p in response.context['productos']}, {'ACTIVO'})
+        self.assertNotContains(response, 'name="inactivos"')

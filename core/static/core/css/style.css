@@ -181,6 +181,17 @@ main a:hover {
     background: #229954;
 }
 
+/* Producto inactivo (B-04) */
+.etiqueta-inactivo {
+    display: inline-block;
+    background: #7f8c8d;
+    color: white;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    padding: 0.1rem 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
 /* Paginación (B-03) */
 .paginacion {
     display: flex;

@@ -59,7 +59,7 @@
                 <tbody>
                     {% for producto in productos_populares %}
                         <tr>
-                            <td>{{ producto.nombre }}</td>
+                            <td><a href="{% url 'detalle_producto' producto.pk %}">{{ producto.nombre }}</a></td>
                             <td><strong>{{ producto.vendidas }}</strong></td>
                             <td>{{ producto.proveedor.nombre_empresa }}</td>
                         </tr>

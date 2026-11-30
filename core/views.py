@@ -137,8 +137,10 @@ def dashboard(request):
 @login_required(login_url='login')
 @requiere_rol('admin', 'vendedor', 'cliente')
 def lista_productos(request):
-    """Lista de productos."""
-    productos = Producto.objects.filter(activo=True)
+    """Lista de productos. B-04: el admin puede incluir los inactivos (?inactivos=on)."""
+    es_admin = request.user.role.role == 'admin'
+    mostrar_inactivos = es_admin and bool(request.GET.get('inactivos'))
+    productos = Producto.objects.all() if mostrar_inactivos else Producto.objects.filter(activo=True)
     
     busqueda = request.GET.get('q', '')
     if busqueda:
@@ -164,6 +166,8 @@ def lista_productos(request):
         'categoria': categoria,
         'categorias': Producto.CATEGORIAS,         # B-10: todas, incluida 'otros'
         'bajo_stock': bool(mostrar_bajo_stock),    # B-10: la casilla conserva su estado
+        'es_admin': es_admin,
+        'mostrar_inactivos': mostrar_inactivos,    # B-04
     }
     return render(request, 'core/productos/lista.html', context)
 
@@ -171,8 +175,14 @@ def lista_productos(request):
 @login_required(login_url='login')
 @requiere_rol('admin', 'vendedor', 'cliente')
 def detalle_producto(request, pk):
-    """Detalle de un producto."""
-    producto = get_object_or_404(Producto, pk=pk, activo=True)
+    """
+    Detalle de un producto. B-04: el admin ve también los inactivos (para
+    revisarlos o reactivarlos); para vendedor y cliente un inactivo es 404.
+    """
+    productos = Producto.objects.select_related('proveedor')
+    if request.user.role.role != 'admin':
+        productos = productos.filter(activo=True)
+    producto = get_object_or_404(productos, pk=pk)
     
     context = {
         'producto': producto,

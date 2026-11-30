@@ -219,6 +219,7 @@ def lista_proveedores(request):
 - Vista detallada con margen de beneficio (solo admin)
 - Crear/editar productos con subida de imagen (solo admin)
 - Botón **Comprar** visible para clientes con stock disponible
+- **Productos inactivos** (`activo` desmarcado): no aparecen en el catálogo ni se pueden comprar; vendedor y cliente reciben 404 en su detalle. El admin puede listarlos con la casilla *Incluir inactivos* del catálogo (llevan la etiqueta *Inactivo*), ver su detalle (con un aviso) y editarlos para reactivarlos
 
 ### 4. Gestión de Proveedores
 
