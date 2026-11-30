@@ -237,6 +237,7 @@ def lista_proveedores(request):
 - **Ciclo de vida de una venta**: toda compra nace `pendiente`. Desde el detalle de una venta pendiente, admin y vendedor ven dos botones:
   - **Marcar como completada** → `completada`: a partir de ese momento cuenta en el dashboard, en la gráfica mensual (en el mes de `fecha_venta`, es decir, el de la compra) y en los reportes.
   - **Cancelar venta** → `cancelada`: devuelve al stock las unidades de la venta.
+  - Antes de enviar, el navegador pide confirmación (*"¿Cancelar la venta …? Se devolverán N unidades al stock…"*). Es un manejador genérico de `static/core/js/main.js` para cualquier `<form data-confirm="…">`, sin JavaScript en línea (compatible con la CSP)
   - Son las dos únicas transiciones; una venta completada o cancelada ya no se puede cambiar. La acción va siempre por `POST` con token CSRF a `/ventas/<pk>/estado/` (un `GET` responde 405). Un cliente que fuerce la petición recibe el aviso de falta de permisos.
   - El cambio de estado y la devolución de stock van en la misma transacción, y el `UPDATE` solo afecta a ventas que siguen pendientes: si llegan dos peticiones seguidas (doble clic, dos pestañas), solo la primera cambia la venta y devuelve el stock; la segunda muestra *"ya no está pendiente"*.
 - Admin y vendedor ven todas las ventas; cliente solo las suyas

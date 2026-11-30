@@ -1181,8 +1181,8 @@ class TestA05BotonesDeEstado(_EstadosVentaMixin, TestCase):
     """Botones visibles solo para admin/vendedor y solo en ventas pendientes."""
 
     def formulario(self, estado):
-        return (f'<form method="post" action="{self.accion}">'
-                f'<input type="hidden" name="estado" value="{estado}">')
+        return re.compile(rf'<form method="post" action="{re.escape(self.accion)}"[^>]*>'
+                          rf'<input type="hidden" name="estado" value="{estado}">')
 
     def assertBotones(self, response, visibles):
         html = re.sub(r'\s+', ' ', response.content.decode())
@@ -1190,7 +1190,7 @@ class TestA05BotonesDeEstado(_EstadosVentaMixin, TestCase):
         html = html.replace('> <', '><')
         for estado, texto in (('completada', 'Marcar como completada'), ('cancelada', 'Cancelar venta')):
             with self.subTest(estado=estado):
-                self.assertEqual(self.formulario(estado) in html, visibles)
+                self.assertEqual(bool(self.formulario(estado).search(html)), visibles)
                 self.assertEqual(texto in html, visibles)
 
     def test_admin_y_vendedor_ven_los_botones_en_una_pendiente(self):
@@ -1200,7 +1200,7 @@ class TestA05BotonesDeEstado(_EstadosVentaMixin, TestCase):
                 response = self.client.get(self.detalle)
                 self.assertBotones(response, True)
                 # Cada formulario de estado lleva su token CSRF (el menú añade otro para salir)
-                formularios = re.findall(rf'<form method="post" action="{self.accion}">(.*?)</form>',
+                formularios = re.findall(rf'<form method="post" action="{self.accion}"[^>]*>(.*?)</form>',
                                          response.content.decode(), re.S)
                 self.assertEqual(len(formularios), 2)
                 for formulario in formularios:
@@ -1906,3 +1906,30 @@ class TestS02CspYSri(TestCase):
         bloque = re.search(r'<script id="productos-compra" type="application/json">(.*?)</script>', html, re.S)
         datos = json.loads(bloque.group(1))
         self.assertEqual(datos[str(self.producto.pk)], {'precio': '1234.50', 'stock': 1500, 'nombre': 'Producto Test'})
+
+
+class TestConfirmacionDataConfirm(_EstadosVentaMixin, TestCase):
+    """Confirmación antes de completar o cancelar (A-05) sin JS en línea (CSP):
+    formularios con data-confirm y un único manejador en static/core/js/main.js."""
+
+    def test_los_formularios_de_estado_piden_confirmacion(self):
+        self.como('est_vendedor')
+        html = self.client.get(self.detalle).content.decode()
+        for estado, texto in (('completada', '¿Marcar la venta'), ('cancelada', '¿Cancelar la venta')):
+            with self.subTest(estado=estado):
+                formulario = re.search(
+                    rf'<form method="post" action="{self.accion}"([^>]*)>\s*'
+                    rf'<input type="hidden" name="estado" value="{estado}">', html)
+                self.assertIsNotNone(formulario)
+                self.assertRegex(formulario.group(1), rf'data-confirm="{texto}[^"]*{self.venta.numero_venta}')
+        self.assertNotRegex(html, r'\sonsubmit=|\sonclick=')
+
+    def test_main_js_tiene_el_manejador_y_se_carga_en_todas_las_paginas(self):
+        from django.contrib.staticfiles import finders
+        js = Path(finders.find('core/js/main.js')).read_text(encoding='utf-8')
+        self.assertIn("form[data-confirm]", js)
+        self.assertIn('window.confirm(', js)
+        self.assertIn('preventDefault()', js)
+        self.assertNotIn('console.log', js)
+        self.como('est_vendedor')
+        self.assertContains(self.client.get(self.detalle), '/static/core/js/main.js')

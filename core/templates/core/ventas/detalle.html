@@ -21,19 +21,21 @@
         {# A-05: solo admin y vendedor, solo en ventas pendientes, siempre por POST con CSRF #}
         {% if puede_cambiar_estado %}
             <div style="display:flex; gap:0.75rem; margin-top:1rem;">
-                <form method="post" action="{% url 'cambiar_estado_venta' venta.pk %}">
+                <form method="post" action="{% url 'cambiar_estado_venta' venta.pk %}"
+                      data-confirm="¿Marcar la venta {{ venta.numero_venta }} como completada? No se puede deshacer.">
                     <input type="hidden" name="estado" value="completada">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-success">Marcar como completada</button>
                 </form>
-                <form method="post" action="{% url 'cambiar_estado_venta' venta.pk %}">
+                <form method="post" action="{% url 'cambiar_estado_venta' venta.pk %}"
+                      data-confirm="¿Cancelar la venta {{ venta.numero_venta }}? Se devolverán {{ venta.cantidad }} unidades al stock y no se puede deshacer.">
                     <input type="hidden" name="estado" value="cancelada">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-danger">Cancelar venta</button>
                 </form>
             </div>
             <p style="color:#7f8c8d; font-size:0.85rem; margin-top:0.5rem;">
-                Cancelar devuelve las {{ venta.cantidad }} unidades al stock. Ninguna de las dos acciones se puede deshacer.
+                Cancelar devuelve las {{ venta.cantidad }} unidades al stock. Se pedirá confirmación: ninguna de las dos acciones se puede deshacer.
             </p>
         {% endif %}
 

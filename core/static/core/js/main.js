@@ -1,36 +1,22 @@
 /**
- * Funciones JavaScript principales del proyecto.
+ * JavaScript común a todas las páginas (se carga desde base.html).
+ *
+ * Sin JS en línea: la CSP (S-02) no permite <script> con código ni
+ * atributos onclick=/onsubmit=, así que el comportamiento se engancha aquí.
  */
 
-console.log('Script main.js cargado correctamente');
-
-// Ejemplo: función para mostrar alertas personalizadas
-function showAlert(message, type = 'info') {
-    const alertBox = document.createElement('div');
-    alertBox.textContent = message;
-    alertBox.style.padding = '1rem';
-    alertBox.style.marginBottom = '1rem';
-    alertBox.style.borderRadius = '4px';
-
-    if (type === 'success') {
-        alertBox.style.backgroundColor = '#27ae60';
-        alertBox.style.color = 'white';
-    } else if (type === 'error') {
-        alertBox.style.backgroundColor = '#e74c3c';
-        alertBox.style.color = 'white';
-    } else {
-        alertBox.style.backgroundColor = '#3498db';
-        alertBox.style.color = 'white';
+/**
+ * Confirmación genérica: cualquier formulario con data-confirm="texto" pide
+ * confirmación antes de enviarse; si el usuario cancela, no se envía.
+ *
+ *   <form method="post" action="..." data-confirm="¿Seguro que...?">
+ *
+ * Se escucha en el documento (delegación), así que vale también para
+ * formularios añadidos después de cargar la página.
+ */
+document.addEventListener('submit', function (evento) {
+    const formulario = evento.target.closest('form[data-confirm]');
+    if (formulario && !window.confirm(formulario.dataset.confirm)) {
+        evento.preventDefault();
     }
-
-    document.body.insertBefore(alertBox, document.body.firstChild);
-
-    // Remover alerta después de 3 segundos
-    setTimeout(() => alertBox.remove(), 3000);
-}
-
-// Ejemplo de uso cuando el DOM está listo
-document.addEventListener('DOMContentLoaded', function () {
-    console.log('DOM está listo');
-    
 });
