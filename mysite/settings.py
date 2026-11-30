@@ -125,6 +125,12 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Ficheros subidos por los usuarios (imágenes de producto).
+# Sin estos valores Django usaba MEDIA_URL='/' y MEDIA_ROOT='' y, con
+# DEBUG=True, static() servía TODO el directorio del proyecto (C-01).
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
