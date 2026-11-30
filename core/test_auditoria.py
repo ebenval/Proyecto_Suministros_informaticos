@@ -2238,3 +2238,122 @@ class TestM10DocumentacionDeVersiones(SimpleTestCase):
                     self.assertRegex(texto, rf'(?i)\|\s*{re.escape(paquete)}\s*\|\s*{re.escape(version)}\b')
             with self.subTest(doc=doc, comprobacion='sin versiones antiguas'):
                 self.assertNotRegex(texto, r'Django \| (4\.2\+|5\.x)|Pillow \| 10\.0\+')
+
+
+class TestDocumentacionReflejaElCodigo(SimpleTestCase):
+    """
+    D-01…D-18 (AUDITORIA.md §4): README y DOCUMENTACION prometían cosas que el
+    código no hacía. Estos tests comparan la documentación con el código para
+    que no vuelvan a separarse.
+    """
+
+    @staticmethod
+    def leer(doc):
+        return (RAIZ / doc).read_text(encoding='utf-8')
+
+    def test_repositorio_y_comandos_de_clonado(self):
+        for doc in ('README.md', 'DOCUMENTACION.md'):
+            texto = self.leer(doc)
+            with self.subTest(doc=doc):
+                self.assertIn('git clone https://github.com/ebenval/Proyecto_Suministros_informaticos.git', texto)
+                self.assertIn('cd Proyecto_Suministros_informaticos', texto)
+                self.assertNotIn('django_prueba', texto)
+
+    def test_numero_real_de_tests(self):
+        import unittest
+        import core.tests
+        import core.test_auditoria
+        contar = lambda m: unittest.defaultTestLoader.loadTestsFromModule(m).countTestCases()
+        originales, auditoria = contar(core.tests), contar(core.test_auditoria)
+        total = originales + auditoria
+        readme, doc = self.leer('README.md'), self.leer('DOCUMENTACION.md')
+        self.assertIn(f'Ran {total} tests', readme)
+        self.assertIn(f'- {total} tests automatizados', readme)
+        self.assertIn(f'# {originales} tests originales', readme)
+        self.assertIn(f'# {auditoria} tests de la auditoría', readme)
+        self.assertIn(f'**{total} tests**', doc)
+        self.assertIn(f'— {originales} tests originales', doc)
+        self.assertIn(f'— {auditoria} tests de la auditoría', doc)
+        self.assertNotRegex(readme + doc, r'\b38 tests (automatizados|\.\.\. OK)|Ran 38 tests')
+
+    def test_estructura_de_carpetas_actual(self):
+        doc, readme = self.leer('DOCUMENTACION.md'), self.leer('README.md')
+        modulos = sorted(p.name for p in (RAIZ / 'core').glob('*.py') if p.name != '__init__.py')
+        plantillas = sorted(p.name for p in (RAIZ / 'core' / 'templates' / 'core').rglob('*.html'))
+        estaticos = sorted(p.name for p in (RAIZ / 'core' / 'static' / 'core').rglob('*.*'))
+        for nombre in modulos + plantillas + estaticos:
+            with self.subTest(fichero=nombre, doc='DOCUMENTACION.md'):
+                self.assertIn(nombre, doc)
+        for nombre in modulos:
+            with self.subTest(fichero=nombre, doc='README.md'):
+                self.assertIn(nombre, readme)
+        ultima = sorted(p.stem for p in (RAIZ / 'core' / 'migrations').glob('0*.py'))[-1]
+        self.assertIn(ultima, doc)
+        for eliminado in ('app.py', 'database.py', 'index.html', 'mkdir media'):
+            with self.subTest(eliminado=eliminado):
+                self.assertNotIn(eliminado, doc + readme)
+
+    def test_env_obligatorio_y_sin_secretos(self):
+        for doc in ('README.md', 'DOCUMENTACION.md'):
+            texto = self.leer(doc)
+            with self.subTest(doc=doc):
+                self.assertIn('copy .env.example .env', texto)
+                self.assertIn('DJANGO_SECRET_KEY', texto)
+        ejemplo = (RAIZ / '.env.example').read_text(encoding='utf-8')
+        self.assertRegex(ejemplo, r'(?m)^DJANGO_SECRET_KEY=$')
+        self.assertIn('.env', (RAIZ / '.gitignore').read_text(encoding='utf-8').split())
+        self.assertNotIn('Securizar SECRET_KEY', self.leer('DOCUMENTACION.md'))
+
+    def test_django_axes_documentado_como_esta_configurado(self):
+        import datetime
+        self.assertEqual((settings.AXES_FAILURE_LIMIT, settings.AXES_COOLOFF_TIME),
+                         (5, datetime.timedelta(minutes=15)))
+        readme = self.leer('README.md')
+        for texto in ('5 intentos fallidos', '15 minutos', 'axes_reset', 'axes_reset_username', 'axes_reset_ip'):
+            with self.subTest(texto=texto):
+                self.assertIn(texto, readme)
+        self.assertIn('django-axes', self.leer('DOCUMENTACION.md'))
+
+    def test_credenciales_de_demo(self):
+        from core.management.commands.poblar_bd import CONTRASENAS_DEMO
+        for doc in ('README.md', 'DOCUMENTACION.md'):
+            texto = self.leer(doc)
+            for rol, clave in CONTRASENAS_DEMO.items():
+                with self.subTest(doc=doc, rol=rol):
+                    self.assertIn(clave, texto)
+
+    def test_tabla_de_permisos_coincide_con_la_matriz_probada(self):
+        """Cada fila de la tabla de DOCUMENTACION se contrasta con TestM01MatrizDePermisos."""
+        tabla = {}
+        for linea in self.leer('DOCUMENTACION.md').split('## Roles y Permisos')[1].split('\n'):
+            celdas = [c.strip() for c in linea.strip().strip('|').split('|')]
+            if len(celdas) == 4 and celdas[0] not in ('Función', '') and not celdas[0].startswith('-'):
+                tabla[celdas[0]] = tuple(c.startswith('✅') for c in celdas[1:])
+        matriz = TestM01MatrizDePermisos.ESPERADO  # (admin, vendedor, cliente, sin_rol)
+        filas = {
+            'Ver catálogo y detalle de productos activos': ('lista_productos', 'detalle_producto'),
+            'Crear / editar producto': ('crear_producto', 'editar_producto'),
+            'Ver proveedores y su ficha': ('lista_proveedores', 'detalle_proveedor'),
+            'Crear proveedor': ('crear_proveedor',),
+            'Comprar producto': ('crear_venta',),
+            'Ver ventas': ('lista_ventas',),
+            'Ver detalle de una venta': ('detalle_venta',),
+            'Ver reportes y gráficas': ('reportes',),
+        }
+        for fila, vistas in filas.items():
+            for vista in vistas:
+                with self.subTest(fila=fila, vista=vista):
+                    permitido = tuple(v == 200 for v in matriz[vista][:3])
+                    self.assertEqual(tabla[fila], permitido)
+        self.assertEqual(tabla['Completar / cancelar una venta pendiente'], (True, True, False))
+
+    def test_flujo_de_ventas_con_estados(self):
+        from core.models import Venta
+        doc = self.leer('DOCUMENTACION.md')
+        self.assertEqual([e for e, _ in Venta.ESTADOS], ['pendiente', 'completada', 'cancelada'])
+        for texto in ('nace `pendiente`', '**Marcar como completada**', '**Cancelar venta**',
+                      '`/ventas/<pk>/estado/`', 'devuelve al stock'):
+            with self.subTest(texto=texto):
+                self.assertIn(texto, doc)
+        self.assertEqual(reverse('cambiar_estado_venta', args=[1]), '/ventas/1/estado/')
+        self.assertIn('**pendiente**', self.leer('README.md'))
