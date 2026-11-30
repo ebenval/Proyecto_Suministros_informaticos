@@ -1,13 +1,120 @@
 # Auditoría técnica — Sistema de Gestión de Suministros Informáticos
 
 - **Fecha:** 2026-11-30
-- **Rama:** `auditoria/2026-11` (commit auditado `593e5d9`)
+- **Rama:** `auditoria/2026-11` (commit auditado `593e5d9`; correcciones de la fase 2 en la misma rama, ver §0)
 - **Entorno:** Windows 11, Python 3.14.0, Django 6.1.3, Pillow 13.0.0, python-dotenv 1.2.4
 - **Alcance:** código de `core/` y `mysite/`, plantillas, `poblar_bd`, tests, `README.md` y `DOCUMENTACION.md`
 - **Método:** lectura de todo el código, comandos de Django, cobertura, `pip-audit` y un script de sondeo
   que levanta una BD de test temporal y lanza peticiones reales con `django.test.Client` por cada rol.
   En esta fase no se ha modificado ningún fichero del proyecto salvo la creación de este informe.
   Lo único que se ha instalado en `.venv` es `coverage`. `pip-audit` se ejecutó en un venv aparte.
+
+---
+
+## 0. Estado final (fase 2, cerrada el 2026-11-30)
+
+> Las secciones 1 a 9 describen el estado **anterior a las correcciones** (fase 1) y se conservan como registro. Esta sección resume lo que se hizo en la fase 2 y el estado de cada hallazgo.
+
+### 0.1 Resumen de la fase 2
+
+- **38 hallazgos** (los 37 de la fase 1 y B-14, añadido en PR-9): **38 corregidos**, 0 pendientes. Quedan riesgos residuales aceptados de forma explícita (§0.3).
+- **46 commits** en `auditoria/2026-11` (incluido el de este estado final) (un commit por hallazgo con su test, más ajustes de documentación); 51 ficheros cambiados. **Sin merge a `main` ni push**: pendiente de revisión.
+- **Tests:** de 38 a **240** (38 originales + 202 en `core/test_auditoria.py`), en unos 10 s (antes ~97 s). Cada test nuevo falló antes de su corrección y pasa después. Los 38 originales siguen pasando; solo se cambiaron los dos que validaban un bug (⚠️) y el helper `crear_usuario` (ver §0.3).
+- **Cobertura:** del 67 % al **96 %** (`views.py` 61 % → 95 %, `auth.py` 0 % → 100 %, `poblar_bd` 0 % → 97 %).
+- **`check --deploy`** con configuración de producción: de 7 avisos a **2** (W005 y W021, aceptados).
+- **Dependencias:** versiones fijadas (`Django==6.1.3`, `Pillow==13.0.0`, `python-dotenv==1.2.4`) y una nueva, `django-axes==9.1.0`. `pip-audit`: sin vulnerabilidades conocidas.
+- **Migraciones nuevas:** `0002`–`0007`. Las de datos (`0003` roles, `0005` IVA de las ventas) se probaron sobre una copia de la BD real: los 38 `total_con_iva` de las ventas existentes no cambian, y se revierten sin errores.
+- **Comprobación en navegador real** (Edge con Playwright, `runserver` y CSP activa): 26 páginas × 3 roles con **0 violaciones de CSP y 0 errores de consola**; gráfica, compra, `data-confirm` y cierre de sesión funcionando. Para B-14, 36 capturas a página completa antes y después: 35 idénticas píxel a píxel (ver B-14).
+- **Configuración:** `.env` local con una `SECRET_KEY` nueva (no versionado) y `.env.example` sin secretos.
+- **Documentación:** README y DOCUMENTACION reescritos para reflejar el código; `TestDocumentacionReflejaElCodigo` los contrasta con el código (D-01…D-18).
+
+### 0.2 Estado de cada hallazgo
+
+| ID | Sev. | Estado | Commit(s) | Test de regresión |
+|----|------|--------|-----------|-------------------|
+| C-01 | Crítica | Corregido | `53a4890` | `TestC01MediaNoExponeElProyecto` |
+| C-02 | Crítica | Corregido | `bfca321` | `TestC02CompraValidaStock` |
+| A-01 | Alta | Corregido | `74134de` | `TestA01DetalleVenta` |
+| A-02 | Alta | Corregido | `3f765c4` | `TestA02NumeroVentaUnico` |
+| A-03 | Alta | Corregido | `ef6c983` | `TestA03SoloClientesCompran` |
+| A-04 | Alta | Corregido | `554fd0b` | `TestA04ConfiguracionDesdeEntorno` |
+| A-05 | Alta | Corregido (decisión 1) | `e8697a5`, `77e4e99` (confirmación) | `TestA05*`, `TestConfirmacionDataConfirm` |
+| A-06 | Alta | Corregido | `30c9377`, `e3d7551` | `TestA06PoblarBdConservaRoles` |
+| M-01 | Media | Corregido | `94fda10` | `TestM01DecoradorRequiereRol`, `TestM01MatrizDePermisos` |
+| M-02 | Media | Corregido (decisión 2) | `eac9c97` | `TestM02FacturacionTotal` (y `tests.py:226` corregido) |
+| M-03 | Media | Corregido | `c975d23` | `TestM03FichaProveedorMuestraFacturacion` |
+| M-04 | Media | Corregido | `ab087b0` | `TestM04CriterioUnicoDeStockBajo` |
+| M-05 | Media | Corregido | `7740bb6` | `TestM05DashboardSoloVentasCompletadas` |
+| M-06 | Media | Corregido | `b591096` | `TestM06ReportesPorUnidadesEImporte` |
+| M-07 | Media | Corregido (decisión 4) | `e3d7551` | `TestM07RolAutomatico` |
+| M-08 | Media | Corregido (decisión 5) | `ef0bba5` | `TestM08PreciosNoNegativos`, `TestM08AvisoVentaPorDebajoDeCompra` |
+| M-09 | Media | Corregido | `fd7d6cf` | `TestM09ImagenesDeProducto` |
+| M-10 | Media | Corregido | `cf00c19`, `8b67fdc` | `TestM10DependenciasFijadas`, `TestM10DocumentacionDeVersiones` |
+| M-11 | Media | Corregido | `b8f1a6f` | `TestM11LogoutPorPostYMenu` |
+| S-01 | Media | Corregido (decisión 6) | `d5f4818` | `TestS01BloqueoPorIntentosFallidos`, `TestS01ConfiguracionAxes` |
+| B-01 | Baja | Corregido (decisión 3) | `eca3cf0` | `TestB01IvaDelProductoGuardadoEnLaVenta`, `TestB01MigracionConservaLosTotales` |
+| B-02 | Baja | Corregido | `bf35110` | `TestB02DatosDeLaGraficaConJsonScript` |
+| B-03 | Baja | Corregido | `e0d9ef3` | `TestB03NumeroDeConsultas`, `TestB03Paginacion` |
+| B-04 | Baja | Corregido | `210197f` | `TestB04ProductosInactivos` |
+| B-05 | Baja | Corregido | `8e05857` | `TestB05SinCodigoMuertoPeligroso` |
+| B-06 | Baja | Corregido | `623933b` | `TestB06SinCodigoSinUso` |
+| B-07 | Baja | Corregido | `6b0b7fb` | `TestS05ContrasenasDemoCumplenPolitica` |
+| B-08 | Baja | Corregido (adelantado a PR-5) | `5a9982a` | `TestB08MensajesVisiblesEnPantalla` |
+| B-09 | Baja | Corregido | `25864b0` | `TestB09DashboardPorRol` |
+| B-10 | Baja | Corregido | `0449ef2` | `TestB10CatalogoInterfaz` |
+| B-11 | Baja | Corregido | `ac8075e`, `a3404ce` | `TestB11IdiomaYZonaHoraria` |
+| B-12 | Baja | Corregido | `2ab17e7` | `TestB12VentanaDeDatosSembrados` |
+| B-13 | Baja | Corregido | `4f0ad3c` | `TestB13HasherRapidoEnTests` |
+| B-14 | Baja | Corregido | `0948cbb` | `TestB14SinEstilosEnLinea` |
+| S-02 | Baja | Corregido (decisión 9) | `ec9ba7e`, `0948cbb` | `TestS02CspYSri`, `TestB14SinEstilosEnLinea` |
+| S-03 | Baja | Corregido | `b6ba365` | `TestS03CookiesYHttpsEnProduccion` |
+| S-04 | Baja | Corregido (decisión 7) | `b8b0806` | `TestS04EmailUnicoEnElRegistro` |
+| S-05 | Baja | Corregido (decisión 8) | `6b0b7fb` | `TestS05ContrasenasDemoCumplenPolitica` |
+
+Otros commits de la rama: `fce5999`, `0a0380c`, `5218716` (informe y plan), `35207ce` (favicon local para eliminar el 404 de la consola), `68b8157` (documentación, D-01…D-18).
+
+**Discrepancias D-01…D-18 (§4):** todas resueltas, cada una con el commit de su hallazgo y la reescritura de README/DOCUMENTACION (`68b8157`). D-04 queda verificada: el remoto es `github.com/ebenval/Proyecto_Suministros_informaticos`. `TestDocumentacionReflejaElCodigo` comprueba repositorio, número de tests, estructura, `.env`, django-axes, credenciales, tabla de permisos (contra la matriz probada) y flujo de ventas.
+
+**Cómo quedó B-14:** los 175 atributos `style=` pasaron a 92 clases de utilidad (`utilidades.css`, con `!important` para conservar la prioridad del estilo en línea); `style-src` ya no admite `'unsafe-inline'`. Capturas a página completa de 36 pantallas (anónimo y 3 roles, con errores de formulario, bloqueo y paginación) sobre la misma copia congelada de la BD: una pasada de control con el mismo código salió idéntica (36/36), y tras el cambio **35/36 son idénticas píxel a píxel**. La única diferencia está en el dashboard del admin: 4.193 píxeles que varían 1–2 niveles de 255 dentro del degradado de la tarjeta *Productos con Stock Bajo* (que no usa ninguna utilidad): ruido de render del navegador, invisible.
+
+### 0.3 Riesgos aceptados y fuera de alcance
+
+| Tema | Decisión | Motivo |
+|------|----------|--------|
+| `check --deploy`: W005 (`SECURE_HSTS_INCLUDE_SUBDOMAINS`) y W021 (`SECURE_HSTS_PRELOAD`) | Aceptado | Activarlos sin conocer el dominio de producción es difícil de revertir. Se pueden activar con `DJANGO_HSTS_INCLUDE_SUBDOMAINS` y `DJANGO_HSTS_PRELOAD` |
+| La `SECRET_KEY` antigua sigue en el historial de git (anterior a `554fd0b`) | Aceptado | La clave se rotó: la nueva solo está en `.env`. La antigua debe considerarse comprometida; reescribir el historial queda a decisión del responsable |
+| Las ventas que siembra `poblar_bd` no descuentan stock | Aceptado | Son datos de demostración |
+| Registrar o recibir una `CompraProveedor` no actualiza el stock | Fuera de alcance | Comportamiento original, no prometido por la documentación; anotado como evolutivo en DOCUMENTACION |
+| Sin configuración de despliegue (servidor WSGI, `STATIC_ROOT`, PostgreSQL) | Fuera de alcance | La documentación ya no promete un despliegue listo |
+| `bandit` (código final): 11 avisos de severidad baja | Aceptado | 9 × B311 (`random` para los datos de demo), 1 × B110 (`try/except/pass` al rebobinar el fichero en `core/imagenes.py`), 1 × B105 (clave fija solo para los tests). En la fase 1 eran 18 |
+| `core/tests.py` conserva 2 imports sin uso | Aceptado | No se tocan los tests originales salvo lo imprescindible |
+| Tests originales modificados | Justificado | `tests.py:226` (validaba el bug de facturación, decisión 2), `test_logout_cierra_sesion_y_redirige` (validaba el logout por GET, M-11) y el helper `crear_usuario` (usa `update_or_create` porque la señal de M-07 ya crea el rol) |
+
+### 0.4 Salida final de los comandos
+
+```text
+$ python manage.py test core
+Ran 240 tests in 9.7s
+OK
+
+$ coverage report   (sin migraciones ni tests)
+core\views.py      240   11   95%
+core\models.py     138    3   98%
+core\auth.py        15    0  100%
+core\poblar_bd.py  136    4   97%
+TOTAL              757   32   96%
+
+$ python manage.py check --deploy   (DJANGO_DEBUG=False)
+?: (security.W005) You have not set the SECURE_HSTS_INCLUDE_SUBDOMAINS setting to True.
+?: (security.W021) You have not set the SECURE_HSTS_PRELOAD setting to True.
+System check identified 2 issues (0 silenced).
+
+$ python manage.py makemigrations --check --dry-run
+No changes detected
+
+$ pip-audit -r requirements.txt
+No known vulnerabilities found
+```
 
 ---
 
@@ -79,7 +186,7 @@ Todos los hallazgos están **verificados** (V) por ejecución o lectura directa,
 | **B-11** | [mysite/settings.py:106](mysite/settings.py#L106), [:108](mysite/settings.py#L108) | `LANGUAGE_CODE='en-us'`, `TIME_ZONE='UTC'` | La gráfica muestra "Dec 2025" (la documentación dice "Ene 2025"). `numero_venta` y los filtros por mes van en UTC, mientras que `date.today()` usa la hora local, lo que da desfases en los cambios de mes | `es-es` y `Europe/Madrid`; usar `timezone.localdate()` | ❌ |
 | **B-12** | [poblar_bd.py:473](core/management/commands/poblar_bd.py#L473) | La ventana de datos sembrados no coincide con la gráfica | Se siembran ventas de nov-2025 a oct-2026 y la gráfica muestra dic-2025 a nov-2026: un mes se queda fuera y el mes actual sale vacío. Las ventas sembradas tampoco descuentan stock | `range(11, -1, -1)` | ❌ |
 | **B-13** | [mysite/settings.py](mysite/settings.py) | Tests lentos (~97 s) | El coste está en PBKDF2 (`create_user` y `login` en cada `setUp`). Con `MD5PasswordHasher` solo para tests: **2 s** (medido) | `PASSWORD_HASHERS` rápido cuando se ejecutan los tests (`if 'test' in sys.argv` o `mysite/settings_test.py`) y `setUpTestData` | — |
-| **B-14** | `core/templates/core/*` (7 plantillas) | Atributos `style="..."` en las plantillas obligan a `style-src 'unsafe-inline'` en la CSP | *Añadido en PR-9 al aplicar S-02.* Con `style-src 'self'` estricto, Edge registra **611 violaciones `style-src-attr`** en 26 páginas (395 en `/ventas/`); no hay bloques `<style>` y el admin de Django no genera ninguna. Los scripts sí están en estricto | Riesgo bajo: permite inyección de CSS si algún día se escapara mal un valor en un atributo | Pasar los `style=` a clases de `style.css` (ya hecho en el catálogo y el menú) y quitar `'unsafe-inline'` de `style-src` | ✅ `TestS02CspYSri` fija la política actual |
+| **B-14** | `core/templates/core/*` (7 plantillas) | Atributos `style="..."` en las plantillas obligan a `style-src 'unsafe-inline'` en la CSP | *Añadido en PR-9 al aplicar S-02.* Con `style-src 'self'` estricto, Edge registra **611 violaciones `style-src-attr`** en 26 páginas (395 en `/ventas/`); no hay bloques `<style>` y el admin de Django no genera ninguna. Los scripts sí están en estricto | Riesgo bajo: permite inyección de CSS si algún día se escapara mal un valor en un atributo | Pasar los `style=` a clases de `style.css` (ya hecho en el catálogo y el menú) y quitar `'unsafe-inline'` de `style-src` | ✅ `TestB14SinEstilosEnLinea` (corregido en `0948cbb`) |
 
 **Hallazgos descartados o matizados**
 - *IDOR en `detalle_venta`:* **no existe.** Un cliente que pide una venta ajena recibe 404 (filtra por `cliente=request.user`). El dueño recibe 500 por A-01.
