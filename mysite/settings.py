@@ -186,9 +186,12 @@ if TESTING:
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+# B-11: textos de Django, formatos (1.234,56 · 30/11/2026) y meses en español.
+LANGUAGE_CODE = 'es-es'
 
-TIME_ZONE = 'UTC'
+# B-11: fechas, filtros por mes y números de venta en hora peninsular (con
+# horario de verano). En la BD se sigue guardando en UTC (USE_TZ=True).
+TIME_ZONE = 'Europe/Madrid'
 
 USE_I18N = True
 

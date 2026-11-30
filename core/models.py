@@ -241,7 +241,8 @@ class Venta(TimeStampedModel):
         Con solo la hora (resolución de 1 s), dos compras en el mismo
         segundo chocaban con la restricción UNIQUE.
         """
-        return f"VEN-{timezone.now():%Y%m%d-%H%M%S}-{secrets.token_hex(3).upper()}"
+        # B-11: fecha y hora locales (Europe/Madrid), no UTC.
+        return f"VEN-{timezone.localtime():%Y%m%d-%H%M%S}-{secrets.token_hex(3).upper()}"
 
     def total_bruto(self):
         return self.cantidad * self.precio_unitario

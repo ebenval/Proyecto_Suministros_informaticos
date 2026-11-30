@@ -242,6 +242,7 @@ def lista_proveedores(request):
 
 ### 6. Reportes y Gráficas
 
+- Idioma y hora: `LANGUAGE_CODE='es-es'` (textos de Django, decimales con coma y fechas `dd/mm/aaaa`) y `TIME_ZONE='Europe/Madrid'` (con horario de verano). La BD guarda en UTC; la gráfica, los filtros por mes, las fechas mostradas y el número de venta usan la hora de Madrid: una venta del 1 de diciembre a las 00:30 cuenta en diciembre
 - Gráfica de evolución mensual (últimos 12 meses) con Chart.js:
   - Línea morada: unidades vendidas (estado completada)
   - Línea verde: unidades compradas a proveedores (estado recibida)

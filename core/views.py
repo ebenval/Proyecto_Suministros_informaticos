@@ -12,6 +12,7 @@ from django.db import transaction
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum, Q
 from django.http import JsonResponse
 from django.utils import timezone
+from django.utils.formats import date_format
 import datetime                      # NUEVO: para trabajar con fechas
 
 from .auth import requiere_rol
@@ -308,7 +309,9 @@ def _obtener_datos_evolucion_mensual():
 
         # Creamos la etiqueta del eje X con el nombre del mes abreviado
         fecha_ref = datetime.date(anio, mes, 1)
-        etiquetas.append(fecha_ref.strftime("%b %Y"))  # Ej: "Ene 2025"
+        # B-11: mes abreviado traducido por Django ("Ene 2025"); strftime usaba
+        # el locale del sistema y daba "Jan 2025".
+        etiquetas.append(date_format(fecha_ref, 'M Y'))
 
         # Consultamos la BD: sum de cantidades en ese año y mes concretos
         ventas_mes = Venta.objects.filter(

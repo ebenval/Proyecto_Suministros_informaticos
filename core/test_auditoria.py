@@ -1713,3 +1713,87 @@ class TestB10CatalogoInterfaz(TestCase):
         self.assertNotIn('placeholder.com', html)
         self.assertIn(f'<img src="{static("core/img/sin-imagen.svg")}" alt="Sin imagen">', html)
         self.assertIsNotNone(finders.find('core/img/sin-imagen.svg'))
+
+
+import datetime as dt
+from zoneinfo import ZoneInfo
+
+UTC = dt.timezone.utc
+MADRID = ZoneInfo('Europe/Madrid')
+
+
+def instante_utc(*args):
+    return dt.datetime(*args, tzinfo=UTC)
+
+
+class TestB11IdiomaYZonaHoraria(TestCase):
+    """B-11: LANGUAGE_CODE='en-us' y TIME_ZONE='UTC': la gráfica decía "Dec 2025"
+    y las ventas de entre las 00:00 y la 01:00/02:00 (hora de Madrid) del día 1
+    caían en el mes anterior."""
+
+    def setUp(self):
+        self.producto = crear_producto(crear_proveedor())
+        self.cliente = crear_usuario('b11_cli', 'cliente')
+        self.admin = crear_usuario('b11_admin', 'admin')
+        self.client.force_login(self.admin)
+        self.n = 0
+
+    def venta(self, fecha, cantidad, estado='completada'):
+        self.n += 1
+        venta = Venta.objects.create(numero_venta=f'V-B11-{self.n}', cliente=self.cliente, producto=self.producto,
+                                     cantidad=cantidad, precio_unitario=Decimal('80.00'), estado=estado)
+        Venta.objects.filter(pk=venta.pk).update(fecha_venta=fecha)
+
+    def grafica(self, ahora):
+        with mock.patch('django.utils.timezone.now', return_value=ahora):
+            self.client.force_login(self.admin)  # sesión creada "ahora" (si no, caducaría)
+            response = self.client.get(reverse('reportes'))
+        return datos_grafica_html(response.content.decode())
+
+    def test_configuracion(self):
+        self.assertEqual(settings.LANGUAGE_CODE, 'es-es')
+        self.assertEqual(settings.TIME_ZONE, 'Europe/Madrid')
+        self.assertTrue(settings.USE_TZ)
+
+    def test_meses_de_la_grafica_en_espanol(self):
+        etiquetas = self.grafica(instante_utc(2026, 1, 20, 12))['etiquetas']
+        self.assertEqual(etiquetas[0], 'Feb 2025')
+        self.assertEqual(etiquetas[-1], 'Ene 2026')
+        self.assertIn('Dic 2025', etiquetas)
+
+    def test_el_mes_actual_es_el_de_madrid(self):
+        # 31-dic 23:30 UTC = 1-ene 00:30 en Madrid: el "mes actual" ya es enero
+        etiquetas = self.grafica(instante_utc(2025, 12, 31, 23, 30))['etiquetas']
+        self.assertEqual(etiquetas[-1], 'Ene 2026')
+
+    def test_ventas_en_el_cambio_de_mes_cuadran_con_la_hora_de_madrid(self):
+        self.venta(instante_utc(2026, 11, 30, 22, 59), 1)   # 23:59 del 30-nov en Madrid → noviembre
+        self.venta(instante_utc(2026, 11, 30, 23, 30), 10)  # 00:30 del 1-dic en Madrid → diciembre
+        self.venta(instante_utc(2026, 6, 30, 22, 30), 100)  # verano (UTC+2): 00:30 del 1-jul → julio
+        datos = self.grafica(instante_utc(2026, 12, 15, 12))
+        por_mes = dict(zip(datos['etiquetas'], datos['ventas']))
+        self.assertEqual((por_mes['Nov 2026'], por_mes['Dic 2026']), (1, 10))
+        self.assertEqual((por_mes['Jun 2026'], por_mes['Jul 2026']), (0, 100))
+
+    def test_la_lista_de_ventas_muestra_la_hora_de_madrid(self):
+        self.venta(instante_utc(2026, 11, 30, 23, 30), 1)
+        self.client.force_login(self.cliente)
+        self.assertContains(self.client.get(reverse('lista_ventas')), '01/12/2026 00:30')
+
+    def test_numero_de_venta_con_la_fecha_de_madrid(self):
+        with mock.patch('django.utils.timezone.now', return_value=instante_utc(2026, 11, 30, 23, 30, 5)):
+            self.assertTrue(Venta.generar_numero_venta().startswith('VEN-20261201-003005-'))
+
+    def test_los_decimales_con_coma_no_afectan_al_json_de_la_grafica(self):
+        self.venta(instante_utc(2026, 11, 10, 12), 3)
+        response = self.client.get(reverse('reportes'))
+        html = response.content.decode()
+        datos = datos_grafica_html(html)                    # JSON válido
+        self.assertTrue(all(isinstance(v, int) for v in datos['ventas'] + datos['compras']))
+        self.assertIn('240,00 €', html)                     # ingresos: formato español en la tabla
+
+    def test_textos_de_django_en_espanol(self):
+        self.client.logout()
+        response = self.client.post(reverse('register'), {'username': '', 'email': 'x@ejemplo.com',
+                                                          'password1': 'a', 'password2': 'a'})
+        self.assertContains(response, 'Este campo es obligatorio.')
