@@ -2,6 +2,8 @@
 Modelos de la aplicación core - Gestión de Suministros Informáticos.
 """
 
+import secrets
+
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator, MaxValueValidator
@@ -151,7 +153,8 @@ class Venta(TimeStampedModel):
         ('cancelada', 'Cancelada'),
     ]
     
-    numero_venta = models.CharField(max_length=20, unique=True)
+    # A-02: VEN-AAAAMMDD-HHMMSS-XXXXXX (26 caracteres); ver generar_numero_venta().
+    numero_venta = models.CharField(max_length=32, unique=True)
     cliente = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='ventas')
     producto = models.ForeignKey(Producto, on_delete=models.PROTECT)
     
@@ -168,6 +171,15 @@ class Venta(TimeStampedModel):
     estado = models.CharField(max_length=20, choices=ESTADOS, default='pendiente')
     fecha_venta = models.DateTimeField(auto_now_add=True)
     
+    @staticmethod
+    def generar_numero_venta():
+        """
+        A-02: fecha y hora + 6 caracteres hexadecimales aleatorios.
+        Con solo la hora (resolución de 1 s), dos compras en el mismo
+        segundo chocaban con la restricción UNIQUE.
+        """
+        return f"VEN-{timezone.now():%Y%m%d-%H%M%S}-{secrets.token_hex(3).upper()}"
+
     def total_bruto(self):
         return self.cantidad * self.precio_unitario
     

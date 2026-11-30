@@ -238,3 +238,23 @@ class TestC02CompraValidaStock(_CompraMixin, TestCase):
         self.assertTrue(response.context['form'].errors)
         self.assertEqual(Venta.objects.count(), 0)
         self.assertEqual(self.stock(), 5)
+
+
+class TestA02NumeroVentaUnico(_CompraMixin, TestCase):
+    """A-02: numero_venta tenía resolución de 1 s y chocaba con UNIQUE."""
+
+    def test_dos_compras_en_el_mismo_segundo(self):
+        import datetime
+        from django.utils import timezone
+        instante = timezone.make_aware(datetime.datetime(2026, 11, 30, 12, 0, 0))
+        with mock.patch('django.utils.timezone.now', return_value=instante):
+            self.assertRedirects(self.comprar(1), reverse('lista_ventas'))
+            self.assertRedirects(self.comprar(1), reverse('lista_ventas'))
+        numeros = list(Venta.objects.values_list('numero_venta', flat=True))
+        self.assertEqual(len(set(numeros)), 2)
+        self.assertEqual(self.stock(), 3)
+
+    def test_formato_y_longitud(self):
+        numero = Venta.generar_numero_venta()
+        self.assertRegex(numero, r'^VEN-\d{8}-\d{6}-[0-9A-F]{6}$')
+        self.assertLessEqual(len(numero), Venta._meta.get_field('numero_venta').max_length)

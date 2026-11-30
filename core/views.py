@@ -378,9 +378,7 @@ def crear_venta(request):
         producto = form.cleaned_data['producto']
         cantidad = form.cleaned_data['cantidad']
  
-        # Generamos número de venta único con timestamp
-        # strftime("%Y%m%d-%H%M%S") → "20250112-143022"
-        numero_venta = f"VEN-{timezone.now().strftime('%Y%m%d-%H%M%S')}"
+        numero_venta = Venta.generar_numero_venta()  # A-02: único aunque coincida el segundo
 
         # C-02: el descuento de stock y la venta van juntos o no van.
         # El UPDATE solo afecta a la fila si todavía queda stock suficiente
