@@ -2211,3 +2211,30 @@ class TestB14SinEstilosEnLinea(TestS02CspYSri):
             with self.subTest(panel=panel):
                 etiqueta = re.search(rf'<div[^>]*\sid="{panel}"[^>]*>', html).group(0)
                 self.assertRegex(etiqueta, r'\shidden[\s>]')
+
+
+class TestM10DocumentacionDeVersiones(SimpleTestCase):
+    """M-10 (resto): la documentación prometía Python 3.8+ y Django 4.2+/5.x,
+    pero Django 6.1.3 exige Python >= 3.12."""
+
+    DOCUMENTOS = ('README.md', 'DOCUMENTACION.md')
+
+    def test_python_minimo_coincide_con_el_que_exige_django(self):
+        from importlib.metadata import metadata
+        minimo = metadata('Django')['Requires-Python'].replace('>=', '').strip()
+        self.assertEqual(minimo, '3.12')
+        for doc in self.DOCUMENTOS:
+            texto = (RAIZ / doc).read_text(encoding='utf-8')
+            with self.subTest(doc=doc):
+                self.assertIn(f'Python | {minimo}+', texto.replace('**', ''))
+                self.assertNotRegex(texto, r'3\.8\+|3\.8 o superior|Python 3\.4')
+
+    def test_versiones_de_la_documentacion_coinciden_con_requirements(self):
+        requisitos = dict(l.split('==') for l in (RAIZ / 'requirements.txt').read_text(encoding='utf-8').split())
+        for doc in self.DOCUMENTOS:
+            texto = (RAIZ / doc).read_text(encoding='utf-8')
+            for paquete, version in requisitos.items():
+                with self.subTest(doc=doc, paquete=paquete):
+                    self.assertRegex(texto, rf'(?i)\|\s*{re.escape(paquete)}\s*\|\s*{re.escape(version)}\b')
+            with self.subTest(doc=doc, comprobacion='sin versiones antiguas'):
+                self.assertNotRegex(texto, r'Django \| (4\.2\+|5\.x)|Pillow \| 10\.0\+')

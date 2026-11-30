@@ -31,12 +31,12 @@ Funcionalidades principales:
 
 | Tecnología | Versión | Uso |
 |------------|---------|-----|
-| Python | 3.8+ | Lenguaje principal |
-| Django | 5.x | Framework web backend |
+| Python | 3.12+ | Lenguaje principal (Django 6.1 lo exige; probado con 3.14) |
+| Django | 6.1.3 | Framework web backend |
 | SQLite | — | Base de datos (desarrollo) |
-| Chart.js | 4.4.0 | Gráficas interactivas en frontend |
-| Pillow | 10.0+ | Procesamiento de imágenes de productos |
-| python-dotenv | — | Variables de entorno |
+| Chart.js | 4.4.0 | Gráficas en reportes (CDN con SRI) |
+| Pillow | 13.0.0 | Validación de imágenes de productos |
+| python-dotenv | 1.2.4 | Lectura del fichero `.env` |
 | django-axes | 9.1.0 | Bloqueo tras intentos de login fallidos |
 | HTML5 / CSS3 | — | Frontend responsive |
 | JavaScript | ES6+ | Interactividad en templates |
@@ -365,7 +365,7 @@ python manage.py test core --verbosity=2 # con detalle
 ## Manual de Instalación
 
 ### Requisitos previos
-- Python 3.8 o superior
+- Python 3.12 o superior
 - Git
 
 ### Pasos

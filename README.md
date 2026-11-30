@@ -23,10 +23,10 @@ Aplicación web desarrollada con **Django (Python)** para la gestión integral d
 
 | Requisito | Versión mínima | Descarga |
 |-----------|---------------|---------|
-| Python | 3.8+ | https://www.python.org/downloads/ |
+| Python | 3.12+ | https://www.python.org/downloads/ (lo exige Django 6.1; probado con 3.14) |
 | Git | cualquiera | https://git-scm.com/downloads |
 
-> `pip` viene incluido con Python 3.4+. No necesita instalación separada.
+> `pip` viene incluido con Python. No necesita instalación separada.
 
 ### Se instalan automáticamente con `pip install -r requirements.txt`
 
