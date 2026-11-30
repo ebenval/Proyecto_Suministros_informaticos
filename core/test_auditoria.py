@@ -858,3 +858,33 @@ class TestB08MensajesVisiblesEnPantalla(TestCase):
     def test_el_login_pinta_el_error_una_sola_vez(self):
         response = self.client.post(reverse('login'), {'username': 'cliente1', 'password': 'mal'})
         self.assertContains(response, 'Usuario o contraseña incorrectos', count=1)
+
+
+class TestM10DependenciasFijadas(SimpleTestCase):
+    """M-10 (parcial): requirements.txt con versiones exactas = las del .venv."""
+
+    ESPERADAS = {
+        'django': '6.1.3',
+        'pillow': '13.0.0',
+        'python-dotenv': '1.2.4',
+        'django-axes': '9.1.0',
+    }
+
+    def requisitos(self):
+        lineas = (settings.BASE_DIR / 'requirements.txt').read_text(encoding='utf-8').splitlines()
+        return [l.strip() for l in lineas if l.strip() and not l.strip().startswith('#')]
+
+    def test_todas_las_dependencias_con_version_exacta(self):
+        for linea in self.requisitos():
+            with self.subTest(linea=linea):
+                self.assertRegex(linea, r'^[A-Za-z0-9_.\-]+==\d+(\.\d+)*$')
+
+    def test_versiones_esperadas(self):
+        fijadas = dict(l.lower().split('==') for l in self.requisitos())
+        self.assertEqual(fijadas, self.ESPERADAS)
+
+    def test_coinciden_con_las_instaladas(self):
+        from importlib.metadata import version
+        for paquete, esperada in self.ESPERADAS.items():
+            with self.subTest(paquete=paquete):
+                self.assertEqual(version(paquete), esperada)

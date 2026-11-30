@@ -32,9 +32,9 @@ Aplicación web desarrollada con **Django (Python)** para la gestión integral d
 
 | Paquete | Versión | Para qué sirve |
 |---------|---------|---------------|
-| Django | 4.2+ | Framework web (ORM, Auth, Admin, Templates) |
-| Pillow | 10.0+ | Procesamiento de imágenes de productos |
-| python-dotenv | cualquiera | Carga de variables de entorno desde .env |
+| Django | 6.1.3 (fijada) | Framework web (ORM, Auth, Admin, Templates) |
+| Pillow | 13.0.0 (fijada) | Procesamiento de imágenes de productos |
+| python-dotenv | 1.2.4 (fijada) | Carga de variables de entorno desde .env |
 | django-axes | 9.1.0 (fijada) | Bloqueo temporal tras intentos de login fallidos |
 
 ### No requiere instalación adicional
