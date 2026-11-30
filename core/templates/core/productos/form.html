@@ -3,41 +3,43 @@
 {% block title %}{{ titulo }} - Productos{% endblock %}
 
 {% block content %}
-<div class="dashboard" style="max-width:700px; margin:0 auto;">
+<div class="dashboard u-max-width-700px u-margin-0-auto">
 
-    <div style="margin-bottom:1rem;">
-        <a href="{% url 'lista_productos' %}" style="color:#3498db; text-decoration:none;">← Volver al catálogo</a>
+    <div class="u-margin-bottom-1rem">
+        <a class="u-color-3498db u-text-decoration-none" href="{% url 'lista_productos' %}">← Volver al catálogo</a>
     </div>
 
-    <h2 style="margin-bottom:1.5rem;">{{ titulo }}</h2>
+    <h2 class="u-margin-bottom-1_5rem">{{ titulo }}</h2>
 
-    {% for message in messages %}
-        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-    {% endfor %}
+    {# M-08: aviso (no bloquea) si el precio de venta es menor que el de compra #}
+    {% if form.aviso_margen %}
+        <div class="alert alert-warning">{{ form.aviso_margen }}</div>
+    {% endif %}
+
 
     <form method="POST" enctype="multipart/form-data">
         {% csrf_token %}
 
         {% for field in form %}
-            <div class="form-group" style="margin-bottom:1rem;">
-                <label for="{{ field.id_for_label }}" style="display:block; margin-bottom:0.3rem; font-weight:500; color:#2c3e50;">
+            <div class="form-group u-margin-bottom-1rem">
+                <label class="u-display-block u-margin-bottom-0_3rem u-font-weight-500 u-color-2c3e50" for="{{ field.id_for_label }}">
                     {{ field.label }}
-                    {% if field.field.required %}<span style="color:#e74c3c;">*</span>{% endif %}
+                    {% if field.field.required %}<span class="u-color-e74c3c">*</span>{% endif %}
                 </label>
 
                 {{ field }}
 
                 {% if field.help_text %}
-                    <small style="color:#7f8c8d;">{{ field.help_text }}</small>
+                    <small class="u-color-7f8c8d">{{ field.help_text }}</small>
                 {% endif %}
 
                 {% for error in field.errors %}
-                    <span style="color:#e74c3c; font-size:0.9rem;">{{ error }}</span>
+                    <span class="u-color-e74c3c u-font-size-0_9rem">{{ error }}</span>
                 {% endfor %}
             </div>
         {% endfor %}
 
-        <div style="display:flex; gap:1rem; margin-top:1.5rem;">
+        <div class="u-display-flex u-gap-1rem u-margin-top-1_5rem">
             <button type="submit" class="btn btn-success">💾 Guardar</button>
             <a href="{% url 'lista_productos' %}" class="btn btn-warning">Cancelar</a>
         </div>

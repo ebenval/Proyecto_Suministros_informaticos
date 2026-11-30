@@ -43,7 +43,7 @@ class ProductoAdmin(admin.ModelAdmin):
             'fields': ('proveedor',)
         }),
         ('Precios', {
-            'fields': ('precio_compra', 'precio_venta')
+            'fields': ('precio_compra', 'precio_venta', 'iva')
         }),
         ('Stock', {
             'fields': ('stock_actual', 'stock_minimo', 'ubicacion_almacen')
@@ -68,7 +68,7 @@ class VentaAdmin(admin.ModelAdmin):
             'fields': ('numero_venta', 'cliente', 'estado')
         }),
         ('Producto', {
-            'fields': ('producto', 'cantidad', 'precio_unitario')
+            'fields': ('producto', 'cantidad', 'precio_unitario', 'iva_aplicado')
         }),
         ('Descuento', {
             'fields': ('descuento_aplicado',)

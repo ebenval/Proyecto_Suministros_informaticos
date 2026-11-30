@@ -50,6 +50,34 @@ header nav a:hover {
     color: #3498db;
 }
 
+header nav ul {
+    align-items: center;
+}
+
+.nav-usuario {
+    color: #bdc3c7;
+    font-size: 0.9rem;
+}
+
+.nav-logout {
+    margin: 0;
+}
+
+.nav-logout button {
+    background: none;
+    border: 1px solid #bdc3c7;
+    border-radius: 4px;
+    color: white;
+    cursor: pointer;
+    font: inherit;
+    padding: 0.3rem 0.8rem;
+}
+
+.nav-logout button:hover {
+    border-color: #3498db;
+    color: #3498db;
+}
+
 /* Main content */
 .container {
     max-width: 1200px;
@@ -151,6 +179,54 @@ main a:hover {
 
 .btn-success:hover {
     background: #229954;
+}
+
+/* Producto inactivo (B-04) */
+.etiqueta-inactivo {
+    display: inline-block;
+    background: #7f8c8d;
+    color: white;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    padding: 0.1rem 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+/* Paginación (B-03) */
+.paginacion {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    justify-content: center;
+    margin: 1.5rem 0;
+}
+
+.paginacion a {
+    color: #3498db;
+    text-decoration: none;
+}
+
+.paginacion-actual {
+    color: #7f8c8d;
+}
+
+.btn-separado {
+    margin-top: 0.5rem;
+}
+
+.btn-deshabilitado {
+    background: #ecf0f1;
+    color: #95a5a6;
+    cursor: not-allowed;
+}
+
+.btn-danger {
+    background: #c0392b;
+    color: white;
+}
+
+.btn-danger:hover {
+    background: #a93226;
 }
 
 .btn-warning {
@@ -362,6 +438,12 @@ main a:hover {
     background: #f8d7da;
     color: #721c24;
     border-color: #f5c6cb;
+}
+
+.alert-warning {
+    background: #fff3cd;
+    color: #856404;
+    border-color: #ffc107;
 }
 
 .alert-info {

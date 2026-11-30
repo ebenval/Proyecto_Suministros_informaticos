@@ -1,0 +1,15 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Acceso bloqueado temporalmente{% endblock %}
+
+{% block content %}
+<div class="dashboard u-max-width-600px u-margin-0-auto">
+    <h2>Demasiados intentos fallidos</h2>
+    <p>
+        Por seguridad, este usuario está bloqueado durante <strong>15 minutos</strong>
+        desde este equipo tras 5 intentos de inicio de sesión fallidos.
+    </p>
+    <p>Pasado ese tiempo podrás volver a intentarlo. Si no recuerdas la contraseña, contacta con un administrador.</p>
+    <p><a href="{% url 'login' %}">Volver al inicio de sesión</a></p>
+</div>
+{% endblock %}

@@ -10,22 +10,76 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
+import sys
+from datetime import timedelta
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# True cuando se ejecuta `manage.py test` (también bajo `coverage run`).
+TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-y+&qd3fn84$_)l(a$*aqb5d@vx2!!&5a5^_#-^a_xu!#iidxd%'
+# ---------------------------------------------------------------------------
+# Configuración sensible: se lee del entorno o del fichero .env (A-04).
+# Ver .env.example. Los tests nunca leen .env para ser reproducibles.
+# ---------------------------------------------------------------------------
+if not TESTING:
+    load_dotenv(BASE_DIR / '.env')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
 
-ALLOWED_HOSTS = []
+def _env_bool(nombre, por_defecto=False):
+    valor = os.environ.get(nombre)
+    if valor is None:
+        return por_defecto
+    return valor.strip().lower() in ('1', 'true', 'yes', 'si', 'sí', 'on')
+
+
+def _env_list(nombre, por_defecto):
+    valor = os.environ.get(nombre)
+    if valor is None:
+        return list(por_defecto)
+    return [item.strip() for item in valor.split(',') if item.strip()]
+
+
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '')
+if not SECRET_KEY:
+    if TESTING:
+        SECRET_KEY = 'clave-solo-para-tests-no-usar-en-ningun-otro-entorno-0123456789'
+    else:
+        raise ImproperlyConfigured(
+            'Falta DJANGO_SECRET_KEY. Copia .env.example a .env y genera una clave con:\n'
+            '  python -c "from django.core.management.utils import '
+            'get_random_secret_key as g; print(g())"'
+        )
+
+# Seguro por defecto: DEBUG solo se activa de forma explícita (DJANGO_DEBUG=True).
+DEBUG = _env_bool('DJANGO_DEBUG', False)
+
+ALLOWED_HOSTS = _env_list('DJANGO_ALLOWED_HOSTS', ['localhost', '127.0.0.1'])
+
+# ---------------------------------------------------------------------------
+# HTTPS, cookies y sesión (S-03). En producción (DEBUG=False) se asume HTTPS;
+# se puede desactivar con DJANGO_HTTPS=False (p. ej. pruebas locales sin TLS).
+# En los tests no se fuerza: el test client habla HTTP y recibiría 301.
+# ---------------------------------------------------------------------------
+HTTPS = _env_bool('DJANGO_HTTPS', not DEBUG and not TESTING)
+
+SESSION_COOKIE_SECURE = HTTPS
+CSRF_COOKIE_SECURE = HTTPS
+SECURE_SSL_REDIRECT = HTTPS
+# HSTS conservador (1 h). Subirlo solo cuando todo el dominio sirva HTTPS.
+SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '3600')) if HTTPS else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool('DJANGO_HSTS_INCLUDE_SUBDOMAINS', False)
+SECURE_HSTS_PRELOAD = _env_bool('DJANGO_HSTS_PRELOAD', False)
+
+SESSION_COOKIE_AGE = 8 * 60 * 60  # 8 horas (por defecto Django usa 14 días)
 
 
 # Application definition
@@ -37,17 +91,21 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'axes',  # S-01: límite de intentos de login
     'core',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',  # S-02
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # S-01: debe ir el último; convierte el bloqueo en la respuesta 429.
+    'axes.middleware.AxesMiddleware',
 ]
 
 ROOT_URLCONF = 'mysite.urls'
@@ -99,13 +157,65 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# ---------------------------------------------------------------------------
+# Límite de intentos de login con django-axes (S-01). Cubre /login/ y
+# /admin/login/: tras 5 fallos seguidos del mismo usuario desde la misma IP,
+# ese usuario queda bloqueado 15 min en esa IP (respuesta 429), aunque
+# después acierte la contraseña. Un acierto antes del 5.º fallo reinicia el
+# contador. Desbloqueo manual: `python manage.py axes_reset` (ver README).
+# En los tests está desactivado: Client.login() no pasa `request` y los
+# intentos acumulados harían frágiles los tests; los tests de S-01 lo
+# activan con override_settings(AXES_ENABLED=True).
+# ---------------------------------------------------------------------------
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+AXES_ENABLED = _env_bool('DJANGO_AXES_ENABLED', not TESTING)
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
+AXES_RESET_ON_SUCCESS = True
+AXES_LOCKOUT_TEMPLATE = 'core/bloqueado.html'
+
+# ---------------------------------------------------------------------------
+# Content-Security-Policy (S-02), con el middleware nativo de Django 6.1.
+# - Scripts: solo los de static/ y el fichero exacto de Chart.js (con SRI en
+#   reportes.html). Sin 'unsafe-inline': ningún <script> con código ni
+#   onclick= en las plantillas; los datos van en bloques json_script.
+# - Estilos: solo los de static/ (B-14: sin atributos style="..." ni bloques
+#   <style> en las plantillas; ver core/static/core/css/utilidades.css).
+# ---------------------------------------------------------------------------
+CHART_JS_URL = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js'
+SECURE_CSP = {
+    'default-src': [CSP.SELF],
+    'script-src': [CSP.SELF, CHART_JS_URL],
+    'style-src': [CSP.SELF],
+    'img-src': [CSP.SELF, 'data:'],
+    'font-src': [CSP.SELF],
+    'connect-src': [CSP.SELF],
+    'object-src': [CSP.NONE],
+    'base-uri': [CSP.SELF],
+    'form-action': [CSP.SELF],
+    'frame-ancestors': [CSP.NONE],
+}
+
+# Durante `manage.py test` se usa un hasher rápido: PBKDF2 hace que cada
+# create_user()/login() tarde ~0,5 s y la suite pasaba de 2 s a ~100 s.
+# NUNCA usar MD5 fuera de los tests.
+if TESTING:
+    PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+
 
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+# B-11: textos de Django, formatos (1.234,56 · 30/11/2026) y meses en español.
+LANGUAGE_CODE = 'es-es'
 
-TIME_ZONE = 'UTC'
+# B-11: fechas, filtros por mes y números de venta en hora peninsular (con
+# horario de verano). En la BD se sigue guardando en UTC (USE_TZ=True).
+TIME_ZONE = 'Europe/Madrid'
 
 USE_I18N = True
 
@@ -116,6 +226,12 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# Ficheros subidos por los usuarios (imágenes de producto).
+# Sin estos valores Django usaba MEDIA_URL='/' y MEDIA_ROOT='' y, con
+# DEBUG=True, static() servía TODO el directorio del proyecto (C-01).
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

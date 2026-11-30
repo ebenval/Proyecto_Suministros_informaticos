@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load static %}
 
 {% block title %}Productos - Sistema de Gestión{% endblock %}
 
@@ -11,14 +12,14 @@
             <input type="text" name="q" value="{{ busqueda }}" placeholder="Buscar producto..." class="form-control">
             <select name="categoria" class="form-control">
                 <option value="">Todas las categorías</option>
-                <option value="hardware" {% if categoria == 'hardware' %}selected{% endif %}>Hardware</option>
-                <option value="software" {% if categoria == 'software' %}selected{% endif %}>Software</option>
-                <option value="accesorios" {% if categoria == 'accesorios' %}selected{% endif %}>Accesorios</option>
-                <option value="cables" {% if categoria == 'cables' %}selected{% endif %}>Cables</option>
-                <option value="memorias" {% if categoria == 'memorias' %}selected{% endif %}>Memorias</option>
-                <option value="fuentes" {% if categoria == 'fuentes' %}selected{% endif %}>Fuentes</option>
+                {% for valor, texto in categorias %}
+                    <option value="{{ valor }}"{% if categoria == valor %} selected{% endif %}>{{ texto }}</option>
+                {% endfor %}
             </select>
-            <label><input type="checkbox" name="bajo_stock"> Stock Bajo</label>
+            <label><input type="checkbox" name="bajo_stock"{% if bajo_stock %} checked{% endif %}> Stock Bajo</label>
+            {% if es_admin %}
+                <label><input type="checkbox" name="inactivos"{% if mostrar_inactivos %} checked{% endif %}> Incluir inactivos</label>
+            {% endif %}
             <button type="submit" class="btn btn-primary">Filtrar</button>
         </form>
     </div>
@@ -29,33 +30,33 @@
                 {% if producto.imagen %}
                     <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}">
                 {% else %}
-                    <img src="https://via.placeholder.com/200" alt="Sin imagen">
+                    <img src="{% static 'core/img/sin-imagen.svg' %}" alt="Sin imagen">
                 {% endif %}
                 <div class="producto-info">
                     <h3>{{ producto.nombre }}</h3>
+                    {% if not producto.activo %}<span class="etiqueta-inactivo">Inactivo</span>{% endif %}
                     <p class="referencia">{{ producto.numero_referencia }}</p>
                     <p class="categoria">{{ producto.get_categoria_display }}</p>
-                    <p class="precio">${{ producto.precio_venta }}</p>
+                    <p class="precio">{{ producto.precio_venta|floatformat:2 }} €</p>
                     <p class="stock">Stock: <strong>{{ producto.stock_actual }}</strong></p>
                     {% if producto.alertar_stock_bajo %}
                         <p class="alert-stock">⚠️ Stock bajo</p>
                     {% endif %}
                     <a href="{% url 'detalle_producto' producto.pk %}" class="btn btn-info">Ver Detalles</a>
-                    <a href="{% url 'detalle_producto' producto.pk %}" class="btn btn-info">Ver Detalles</a>
 
                     {% if user.role.role == 'cliente' and producto.stock_actual > 0 %}
                         <a href="{% url 'crear_venta' %}?producto={{ producto.pk }}"
-                           class="btn btn-success" style="margin-top:0.5rem;">
+                           class="btn btn-success btn-separado">
                             🛒 Comprar
                         </a>
                     {% elif user.role.role == 'cliente' and producto.stock_actual == 0 %}
-                        <span class="btn" style="margin-top:0.5rem; background:#ecf0f1; color:#95a5a6; cursor:not-allowed;">
+                        <span class="btn btn-separado btn-deshabilitado">
                             Sin stock
                         </span>
                     {% endif %}
 
                     {% if user.role.role == 'admin' %}
-                        <a href="{% url 'editar_producto' producto.pk %}" class="btn btn-warning" style="margin-top:0.5rem;">Editar</a>
+                        <a href="{% url 'editar_producto' producto.pk %}" class="btn btn-warning btn-separado">Editar</a>
                     {% endif %}
                 </div>
             </div>
@@ -63,5 +64,6 @@
             <p>No hay productos disponibles.</p>
         {% endfor %}
     </div>
+    {% include 'core/_paginacion.html' %}
 </div>
 {% endblock %}

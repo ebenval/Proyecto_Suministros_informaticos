@@ -20,7 +20,8 @@ def crear_usuario(username='testuser', rol='cliente', password='pass1234Test'):
     Función auxiliar reutilizada en múltiples clases de tests.
     """
     user = User.objects.create_user(username=username, password=password)
-    UserRole.objects.create(user=user, role=rol)
+    # El rol 'cliente' ya lo crea la señal post_save (M-07); aquí se fija el pedido.
+    user.role, _ = UserRole.objects.update_or_create(user=user, defaults={'role': rol})
     return user
 
 
@@ -211,8 +212,9 @@ class TestModeloProveedor(TestCase):
 
     def test_facturacion_total_con_compras(self):
         """
-        Con una compra recibida de 5 uds × 50€ = 250€,
-        la facturación total debe ser 250€.
+        Con una compra recibida de 5 uds × 50€ = 250€, menos el 5 % de
+        descuento del proveedor (237,50€) y más el 21 % de IVA, la
+        facturación total es 287,375 → 287,38€ (M-02, decisión 2).
         """
         producto = crear_producto(self.proveedor)
         CompraProveedor.objects.create(
@@ -223,7 +225,7 @@ class TestModeloProveedor(TestCase):
             precio_unitario=Decimal('50.00'),
             estado='recibida',
         )
-        self.assertEqual(self.proveedor.facturacion_total(), Decimal('50.00'))
+        self.assertEqual(self.proveedor.facturacion_total(), Decimal('287.38'))
 
 
 # ===========================================================================
@@ -390,9 +392,9 @@ class TestVistasProtegidas(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_logout_cierra_sesion_y_redirige(self):
-        """Logout debe cerrar la sesión y redirigir a login."""
+        """Logout (por POST, M-11) debe cerrar la sesión y redirigir a login."""
         self.client.login(username='admin_test', password='admin1234Test')
-        response = self.client.get(reverse('logout'))
+        response = self.client.post(reverse('logout'))
         self.assertRedirects(response, reverse('login'))
 
         # Tras el logout, dashboard debe pedir login de nuevo

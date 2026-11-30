@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load static %}
 
 {% block title %}Reportes - Sistema de Gestión{% endblock %}
 
@@ -46,6 +47,7 @@
 
         <div class="report-section">
             <h3>🔥 Productos Más Vendidos</h3>
+            <p class="report-desc">Unidades de ventas completadas.</p>
             <table class="table">
                 <thead>
                     <tr>
@@ -57,7 +59,7 @@
                 <tbody>
                     {% for producto in productos_populares %}
                         <tr>
-                            <td>{{ producto.nombre }}</td>
+                            <td><a href="{% url 'detalle_producto' producto.pk %}">{{ producto.nombre }}</a></td>
                             <td><strong>{{ producto.vendidas }}</strong></td>
                             <td>{{ producto.proveedor.nombre_empresa }}</td>
                         </tr>
@@ -74,7 +76,8 @@
                 <thead>
                     <tr>
                         <th>Categoría</th>
-                        <th>Total Vendido</th>
+                        <th>Unidades Vendidas</th>
+                        <th>Ingresos (sin IVA)</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -82,9 +85,10 @@
                         <tr>
                             <td>{{ venta.producto__categoria|upper }}</td>
                             <td>{{ venta.total }} unidades</td>
+                            <td>{{ venta.ingresos|floatformat:2 }} €</td>
                         </tr>
                     {% empty %}
-                        <tr><td colspan="2">No hay datos de ventas.</td></tr>
+                        <tr><td colspan="3">No hay datos de ventas.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -92,85 +96,10 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{# S-02: fichero estático de npm (no el .min.js que jsDelivr genera al vuelo, que no admite SRI) #}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js" integrity="sha384-FcQlsUOd0TJjROrBxhJdUhXTUgNJQxTMcxZe6nHbaEfFL1zjQ+bq/uRoBQxb0KMo" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-<script>
-    const etiquetas   = JSON.parse('{{ grafica_etiquetas|safe }}');
-    const datosVentas = JSON.parse('{{ grafica_ventas|safe }}');
-    const datosCompras= JSON.parse('{{ grafica_compras|safe }}');
-
-    const ctx = document.getElementById('graficaEvolucion').getContext('2d');
-
-    new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: etiquetas,
-            datasets: [
-                {
-                    label: 'Ventas (unidades)',
-                    data: datosVentas,
-                    borderColor: '#7F77DD',
-                    backgroundColor: 'rgba(127, 119, 221, 0.1)',
-                    borderWidth: 2,
-                    pointBackgroundColor: '#7F77DD',
-                    pointRadius: 4,
-                    pointHoverRadius: 6,
-                    tension: 0.3,
-                    fill: true
-                },
-                {
-                    label: 'Compras a proveedores (unidades)',
-                    data: datosCompras,
-                    borderColor: '#1D9E75',
-                    backgroundColor: 'rgba(29, 158, 117, 0.1)',
-                    borderWidth: 2,
-                    pointBackgroundColor: '#1D9E75',
-                    pointRadius: 4,
-                    pointHoverRadius: 6,
-                    tension: 0.3,
-                    fill: true
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            plugins: {
-                legend: {
-                    position: 'top',
-                    labels: {
-                        usePointStyle: true,
-                        padding: 20,
-                        font: { size: 13 }
-                    }
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            return context.dataset.label + ': ' + context.parsed.y + ' uds.';
-                        }
-                    }
-                }
-            },
-            scales: {
-                x: {
-                    grid: { display: false },
-                    ticks: { font: { size: 12 } }
-                },
-                y: {
-                    beginAtZero: true,
-                    ticks: {
-                        stepSize: 1,
-                        font: { size: 12 },
-                        callback: function(value) {
-                            return Number.isInteger(value) ? value : null;
-                        }
-                    },
-                    grid: { color: 'rgba(0,0,0,0.05)' }
-                }
-            }
-        }
-    });
-</script>
+{{ datos_grafica|json_script:"datos-grafica" }}
+<script src="{% static 'core/js/reportes.js' %}"></script>
 
 {% endblock %}

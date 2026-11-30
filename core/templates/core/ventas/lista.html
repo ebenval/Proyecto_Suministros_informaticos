@@ -4,7 +4,7 @@
  
 {% block content %}
 <div class="dashboard">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <div class="u-display-flex u-justify-content-space-between u-align-items-center u-margin-bottom-1_5rem">
         {% if user.role.role == 'cliente' %}
             <h2>Mis Compras</h2>
         {% else %}
@@ -12,14 +12,11 @@
         {% endif %}
     </div>
  
-    {% for message in messages %}
-        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-    {% endfor %}
  
     {% if user.role.role != 'cliente' %}
-        <form method="GET" action="{% url 'lista_ventas' %}" style="margin-bottom:1.5rem; display:flex; gap:1rem; align-items:center;">
-            <label style="font-weight:500; color:#2c3e50;">Filtrar por estado:</label>
-            <select name="estado" style="padding:0.6rem 1rem; border:1px solid #ddd; border-radius:4px; font-size:1rem;">
+        <form class="u-margin-bottom-1_5rem u-display-flex u-gap-1rem u-align-items-center" method="GET" action="{% url 'lista_ventas' %}">
+            <label class="u-font-weight-500 u-color-2c3e50">Filtrar por estado:</label>
+            <select class="u-padding-0_6rem-1rem u-border-1px-solid-ddd u-border-radius-4px u-font-size-1rem" name="estado">
                 <option value="">Todos</option>
                 <option value="pendiente"  {% if estado == 'pendiente' %}selected{% endif %}>Pendiente</option>
                 <option value="completada" {% if estado == 'completada' %}selected{% endif %}>Completada</option>
@@ -48,9 +45,9 @@
             <tbody>
                 {% for venta in ventas %}
                     <tr>
-                        <td style="font-weight:500; color:#2c3e50;">{{ venta.numero_venta }}</td>
+                        <td class="u-font-weight-500"><a class="u-color-2c3e50" href="{% url 'detalle_venta' venta.pk %}">{{ venta.numero_venta }}</a></td>
                         <td>
-                            <a href="{% url 'detalle_producto' venta.producto.pk %}" style="color:#3498db;">
+                            <a class="u-color-3498db" href="{% url 'detalle_producto' venta.producto.pk %}">
                                 {{ venta.producto.nombre }}
                             </a>
                         </td>
@@ -68,21 +65,22 @@
                                 <span class="badge badge-cancelled">Cancelada</span>
                             {% endif %}
                         </td>
-                        <td style="color:#7f8c8d; font-size:0.9rem;">{{ venta.fecha_venta|date:"d/m/Y H:i" }}</td>
+                        <td class="u-color-7f8c8d u-font-size-0_9rem">{{ venta.fecha_venta|date:"d/m/Y H:i" }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
         </table>
+        {% include 'core/_paginacion.html' %}
  
         {% if user.role.role != 'cliente' %}
-            <div style="margin-top:1.5rem; background:#f8f9fa; padding:1rem 1.5rem; border-radius:8px;">
-                <p style="color:#7f8c8d; font-size:0.9rem;">Total ventas mostradas</p>
-                <p style="font-size:1.3rem; font-weight:bold; color:#2c3e50;">{{ ventas|length }}</p>
+            <div class="u-margin-top-1_5rem u-background-f8f9fa u-padding-1rem-1_5rem u-border-radius-8px">
+                <p class="u-color-7f8c8d u-font-size-0_9rem">Total ventas mostradas</p>
+                <p class="u-font-size-1_3rem u-font-weight-bold u-color-2c3e50">{{ ventas|length }}</p>
             </div>
         {% endif %}
  
     {% else %}
-        <p style="text-align:center; color:#7f8c8d; margin-top:3rem;">
+        <p class="u-text-align-center u-color-7f8c8d u-margin-top-3rem">
             {% if user.role.role == 'cliente' %}
                 Aun no tienes compras registradas.
             {% else %}

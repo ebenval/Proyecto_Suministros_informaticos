@@ -5,7 +5,8 @@ Formularios para la aplicación core.
 from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
-from .models import Proveedor, Producto, Venta, CompraProveedor
+from .imagenes import TIPOS_MIME_ADMITIDOS
+from .models import Proveedor, Producto
 
 
 class LoginForm(AuthenticationForm):
@@ -57,6 +58,13 @@ class RegisterForm(UserCreationForm):
             'placeholder': 'Confirmar contraseña'
         })
 
+    def clean_email(self):
+        """S-04: un email solo puede tener una cuenta (sin distinguir mayúsculas)."""
+        email = self.cleaned_data['email'].strip()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError('Ya existe una cuenta con este email.', code='email_repetido')
+        return email
+
 
 class ProveedorForm(forms.ModelForm):
     """Formulario para crear/editar proveedores."""
@@ -89,7 +97,7 @@ class ProductoForm(forms.ModelForm):
         model = Producto
         fields = [
             'nombre', 'numero_referencia', 'descripcion', 'categoria', 'proveedor',
-            'precio_compra', 'precio_venta', 'stock_actual', 'stock_minimo',
+            'precio_compra', 'precio_venta', 'iva', 'stock_actual', 'stock_minimo',
             'ubicacion_almacen', 'color', 'especificaciones', 'imagen', 'activo'
         ]
         widgets = {
@@ -100,44 +108,42 @@ class ProductoForm(forms.ModelForm):
             'proveedor': forms.Select(attrs={'class': 'form-control'}),
             'precio_compra': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
             'precio_venta': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
+            'iva': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
             'stock_actual': forms.NumberInput(attrs={'class': 'form-control'}),
             'stock_minimo': forms.NumberInput(attrs={'class': 'form-control'}),
             'ubicacion_almacen': forms.TextInput(attrs={'class': 'form-control'}),
             'color': forms.TextInput(attrs={'class': 'form-control'}),
             'especificaciones': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
-            'imagen': forms.FileInput(attrs={'class': 'form-control'}),
+            'imagen': forms.FileInput(attrs={'class': 'form-control', 'accept': TIPOS_MIME_ADMITIDOS}),
             'activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # B-01: si se deja vacío se aplica el IVA general (21 %).
+        self.fields['iva'].required = False
+        self.fields['iva'].help_text = 'Si lo dejas vacío se aplica el 21 %.'
 
-class VentaForm(forms.ModelForm):
-    """Formulario para crear/editar ventas."""
-    class Meta:
-        model = Venta
-        fields = ['numero_venta', 'producto', 'cantidad', 'precio_unitario', 'descuento_aplicado', 'estado']
-        widgets = {
-            'numero_venta': forms.TextInput(attrs={'class': 'form-control'}),
-            'producto': forms.Select(attrs={'class': 'form-control'}),
-            'cantidad': forms.NumberInput(attrs={'class': 'form-control'}),
-            'precio_unitario': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
-            'descuento_aplicado': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
-            'estado': forms.Select(attrs={'class': 'form-control'}),
-        }
+    def clean_iva(self):
+        iva = self.cleaned_data.get('iva')
+        return Producto._meta.get_field('iva').default if iva is None else iva
 
-
-class CompraProveedorForm(forms.ModelForm):
-    """Formulario para crear/editar compras a proveedores."""
-    class Meta:
-        model = CompraProveedor
-        fields = ['numero_factura', 'proveedor', 'producto', 'cantidad', 'precio_unitario', 'estado']
-        widgets = {
-            'numero_factura': forms.TextInput(attrs={'class': 'form-control'}),
-            'proveedor': forms.Select(attrs={'class': 'form-control'}),
-            'producto': forms.Select(attrs={'class': 'form-control'}),
-            'cantidad': forms.NumberInput(attrs={'class': 'form-control'}),
-            'precio_unitario': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
-            'estado': forms.Select(attrs={'class': 'form-control'}),
-        }
+    @property
+    def aviso_margen(self):
+        """
+        M-08 (decisión 5): aviso, sin bloquear, si venta < compra. Con datos
+        enviados usa los precios del formulario; si no, los del producto.
+        """
+        if self.is_bound:
+            compra = self.fields['precio_compra'].widget.value_from_datadict(self.data, self.files, self.add_prefix('precio_compra'))
+            venta = self.fields['precio_venta'].widget.value_from_datadict(self.data, self.files, self.add_prefix('precio_venta'))
+            try:
+                compra = self.fields['precio_compra'].clean(compra)
+                venta = self.fields['precio_venta'].clean(venta)
+            except forms.ValidationError:
+                return ''
+            return Producto(precio_compra=compra, precio_venta=venta).aviso_margen()
+        return self.instance.aviso_margen() if self.instance.pk else ''
 
 
 class VentaClienteForm(forms.Form):
@@ -152,3 +158,15 @@ class VentaClienteForm(forms.Form):
         widget=forms.NumberInput(attrs={'class': 'form-control'}),
         label="Cantidad"
     )
+
+    def clean(self):
+        """C-02: no se puede pedir más de lo que hay en stock."""
+        cleaned = super().clean()
+        producto = cleaned.get('producto')
+        cantidad = cleaned.get('cantidad')
+        if producto and cantidad and cantidad > producto.stock_actual:
+            self.add_error(
+                'cantidad',
+                f'Stock insuficiente: solo quedan {producto.stock_actual} unidades.'
+            )
+        return cleaned

@@ -10,6 +10,16 @@ import random
 from core.models import UserRole, Proveedor, Producto, Venta, CompraProveedor
 
 
+# S-05: contraseñas de las cuentas demo, una por rol. Cumplen
+# AUTH_PASSWORD_VALIDATORS (longitud, no comunes, no numéricas y no parecidas
+# al usuario). Son PÚBLICAS: solo para desarrollo local, nunca en producción.
+CONTRASENAS_DEMO = {
+    'admin': 'Teclado-Rojo-2026',
+    'vendedor': 'Monitor-Azul-2026',
+    'cliente': 'Raton-Verde-2026',
+}
+
+
 class Command(BaseCommand):
     """
     Comando para poblar la base de datos con datos de prueba.
@@ -72,10 +82,10 @@ class Command(BaseCommand):
             f'  · {len(usuarios)} usuarios · {len(proveedores)} proveedores · '
             f'{len(productos)} productos · {len(ventas)} ventas\n'
         ))
-        self.stdout.write('Accede con:')
-        self.stdout.write('  Admin    → usuario: admin       contraseña: admin123')
-        self.stdout.write('  Vendedor → usuario: vendedor1   contraseña: vendedor123')
-        self.stdout.write('  Cliente  → usuario: cliente1    contraseña: cliente123\n')
+        self.stdout.write('Accede con (cuentas demo, SOLO para desarrollo local):')
+        self.stdout.write(f"  Admin    → usuario: admin       contraseña: {CONTRASENAS_DEMO['admin']}")
+        self.stdout.write(f"  Vendedor → usuario: vendedor1   contraseña: {CONTRASENAS_DEMO['vendedor']}")
+        self.stdout.write(f"  Cliente  → usuario: cliente1    contraseña: {CONTRASENAS_DEMO['cliente']}\n")
 
     # ------------------------------------------------------------------
     # MÉTODOS PRIVADOS — cada uno crea una parte de los datos
@@ -92,8 +102,8 @@ class Command(BaseCommand):
         Venta.objects.all().delete()
         Producto.objects.all().delete()
         Proveedor.objects.all().delete()
-        UserRole.objects.all().delete()
-        # Eliminamos usuarios excepto el superusuario (is_superuser=True)
+        # Eliminamos usuarios excepto los superusuarios. Sus UserRole se borran
+        # en cascada; los de los superusuarios se conservan (M-07).
         User.objects.filter(is_superuser=False).delete()
 
         self.stdout.write(self.style.WARNING('   Datos eliminados.\n'))
@@ -118,7 +128,6 @@ class Command(BaseCommand):
             {
                 'username': 'admin',
                 'email': 'admin@suministrosit.com',
-                'password': 'admin123',
                 'first_name': 'Carlos',
                 'last_name': 'García',
                 'rol': 'admin',
@@ -128,7 +137,6 @@ class Command(BaseCommand):
             {
                 'username': 'vendedor1',
                 'email': 'vendedor1@suministrosit.com',
-                'password': 'vendedor123',
                 'first_name': 'Laura',
                 'last_name': 'Martínez',
                 'rol': 'vendedor',
@@ -137,7 +145,6 @@ class Command(BaseCommand):
             {
                 'username': 'vendedor2',
                 'email': 'vendedor2@suministrosit.com',
-                'password': 'vendedor123',
                 'first_name': 'Pedro',
                 'last_name': 'Sánchez',
                 'rol': 'vendedor',
@@ -146,7 +153,6 @@ class Command(BaseCommand):
             {
                 'username': 'cliente1',
                 'email': 'cliente1@email.com',
-                'password': 'cliente123',
                 'first_name': 'Ana',
                 'last_name': 'López',
                 'rol': 'cliente',
@@ -155,7 +161,6 @@ class Command(BaseCommand):
             {
                 'username': 'cliente2',
                 'email': 'cliente2@email.com',
-                'password': 'cliente123',
                 'first_name': 'Miguel',
                 'last_name': 'Fernández',
                 'rol': 'cliente',
@@ -164,7 +169,6 @@ class Command(BaseCommand):
             {
                 'username': 'cliente3',
                 'email': 'cliente3@email.com',
-                'password': 'cliente123',
                 'first_name': 'Sofía',
                 'last_name': 'Ruiz',
                 'rol': 'cliente',
@@ -174,7 +178,7 @@ class Command(BaseCommand):
 
         for datos in datos_usuarios:
             rol = datos.pop('rol')
-            password = datos.pop('password')
+            password = CONTRASENAS_DEMO[rol]
             is_staff = datos.pop('is_staff')
             is_superuser = datos.pop('is_superuser', False)
 
@@ -183,18 +187,23 @@ class Command(BaseCommand):
                 defaults={**datos, 'is_staff': is_staff, 'is_superuser': is_superuser}
             )
 
-            if creado:
-                # set_password() hashea la contraseña correctamente.
-                # Nunca almacenes contraseñas en texto plano.
-                usuario.set_password(password)
-                usuario.save()
+            # A-06: el rol se asegura SIEMPRE, también para usuarios que ya
+            # existían. `--limpiar` borra los UserRole pero conserva el
+            # superusuario, que con get_or_create se quedaba sin rol.
+            UserRole.objects.update_or_create(user=usuario, defaults={'role': rol})
 
-                # Creamos el rol asociado
-                UserRole.objects.get_or_create(user=usuario, defaults={'role': rol})
+            # S-05: la contraseña demo se fija en cada ejecución, también en
+            # cuentas que ya existían (p. ej. el superusuario, que `--limpiar`
+            # conserva), para que ninguna siga con una contraseña antigua.
+            # set_password() hashea la contraseña: nunca se guarda en claro.
+            usuario.set_password(password)
+            usuario.save(update_fields=['password'])
+
+            if creado:
                 usuarios_creados.append(usuario)
                 self.stdout.write(f'   + {usuario.username} ({rol})')
             else:
-                self.stdout.write(f'   · {usuario.username} ya existía, omitido.')
+                self.stdout.write(f'   · {usuario.username} ya existía (rol y contraseña demo restablecidos).')
 
         return usuarios_creados
 
@@ -444,6 +453,12 @@ class Command(BaseCommand):
 
         return productos
 
+    @staticmethod
+    def _dia_aleatorio(anio, mes, hoy):
+        """Día del mes al azar (1-28); en el mes actual, nunca posterior a hoy."""
+        ultimo = hoy.day if (anio, mes) == (hoy.year, hoy.month) else 28
+        return random.randint(1, min(28, ultimo))
+
     def _crear_ventas(self, usuarios, productos):
         """
         Crea ventas de los últimos 12 meses para que la gráfica tenga datos.
@@ -466,11 +481,12 @@ class Command(BaseCommand):
         ventas_creadas = []
         contador = 1
 
-        # Creamos ventas distribuidas en los últimos 12 meses
+        # Creamos ventas distribuidas en los últimos 12 meses, INCLUIDO el
+        # actual: es la misma ventana que muestra la gráfica de reportes (B-12).
         # Cada mes tendrá entre 2 y 5 ventas para que la gráfica sea variada
-        hoy = datetime.date.today()
+        hoy = timezone.localdate()
 
-        for meses_atras in range(12, 0, -1):
+        for meses_atras in range(11, -1, -1):
             # Calculamos el primer día del mes correspondiente
             mes = hoy.month - meses_atras
             anio = hoy.year
@@ -494,6 +510,7 @@ class Command(BaseCommand):
                         'producto': producto,
                         'cantidad': cantidad,
                         'precio_unitario': producto.precio_venta,
+                        'iva_aplicado': producto.iva,
                         'descuento_aplicado': Decimal(random.choice(['0', '5', '10'])),
                         'estado': 'completada',
                     }
@@ -504,7 +521,7 @@ class Command(BaseCommand):
                     # update() modifica directamente en BD sin pasar por save()
                     # lo que evita que auto_now_add lo sobreescriba
                     fecha_venta = timezone.make_aware(
-                        datetime.datetime(anio, mes, random.randint(1, 28))
+                        datetime.datetime(anio, mes, self._dia_aleatorio(anio, mes, hoy))
                     )
                     Venta.objects.filter(pk=venta.pk).update(fecha_venta=fecha_venta)
                     ventas_creadas.append(venta)
@@ -520,9 +537,10 @@ class Command(BaseCommand):
 
         compras_creadas = []
         contador = 1
-        hoy = datetime.date.today()
+        hoy = timezone.localdate()
 
-        for meses_atras in range(6, 0, -1):
+        # Últimos 6 meses incluido el actual (misma lógica que las ventas, B-12)
+        for meses_atras in range(5, -1, -1):
             mes = hoy.month - meses_atras
             anio = hoy.year
             while mes <= 0:
@@ -550,7 +568,7 @@ class Command(BaseCommand):
 
                 if creada:
                     fecha_compra = timezone.make_aware(
-                        datetime.datetime(anio, mes, random.randint(1, 28))
+                        datetime.datetime(anio, mes, self._dia_aleatorio(anio, mes, hoy))
                     )
                     CompraProveedor.objects.filter(pk=compra.pk).update(
                         fecha_compra=fecha_compra

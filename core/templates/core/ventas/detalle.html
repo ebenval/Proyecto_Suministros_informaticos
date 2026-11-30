@@ -5,33 +5,48 @@
 {% block content %}
 <div class="dashboard">
 
-    {# Mensajes flash #}
-    {% for message in messages %}
-        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-    {% endfor %}
 
     {# Barra de navegación superior: enlace para volver al listado #}
-    <div style="margin-bottom:1rem;">
-        <a href="{% url 'lista_ventas' %}" style="color:#3498db; text-decoration:none;">← Volver a ventas</a>
+    <div class="u-margin-bottom-1rem">
+        <a class="u-color-3498db u-text-decoration-none" href="{% url 'lista_ventas' %}">← Volver a ventas</a>
     </div>
 
     {# Información de la venta #}
-    <div style="background:#fff; padding:2rem; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
-        <h2 style="margin-bottom:0.5rem;">Venta {{ venta.numero_venta }}</h2>
-        <p style="color:#7f8c8d; margin-bottom:1rem;">Fecha: <strong>{{ venta.fecha_venta|date:"d/m/Y H:i" }}</strong></p>
+    <div class="u-background-fff u-padding-2rem u-border-radius-8px u-box-shadow-0-2px-8px-rgba-0-0-0-0_1">
+        <h2 class="u-margin-bottom-0_5rem">Venta {{ venta.numero_venta }}</h2>
+        <p class="u-color-7f8c8d u-margin-bottom-1rem">Fecha: <strong>{{ venta.fecha_venta|date:"d/m/Y H:i" }}</strong></p>
 
-        <span class="estado" style="background:{% if venta.estado == 'completada' %}#d4edda{% elif venta.estado == 'pendiente' %}#fff3cd{% else %}#f8d7da{% endif %}; padding:0.3rem 0.6rem; border-radius:4px; font-size:0.9rem;">
-            {{ venta.get_estado_display }}
-        </span>
+        <span class="estado estado-{{ venta.estado }} u-padding-0_3rem-0_6rem u-border-radius-4px u-font-size-0_9rem">{{ venta.get_estado_display }}</span>
 
-        <hr style="margin:1.5rem 0; border:none; border-top:1px solid #ecf0f1;">
+        {# A-05: solo admin y vendedor, solo en ventas pendientes, siempre por POST con CSRF #}
+        {% if puede_cambiar_estado %}
+            <div class="u-display-flex u-gap-0_75rem u-margin-top-1rem">
+                <form method="post" action="{% url 'cambiar_estado_venta' venta.pk %}"
+                      data-confirm="¿Marcar la venta {{ venta.numero_venta }} como completada? No se puede deshacer.">
+                    <input type="hidden" name="estado" value="completada">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-success">Marcar como completada</button>
+                </form>
+                <form method="post" action="{% url 'cambiar_estado_venta' venta.pk %}"
+                      data-confirm="¿Cancelar la venta {{ venta.numero_venta }}? Se devolverán {{ venta.cantidad }} unidades al stock y no se puede deshacer.">
+                    <input type="hidden" name="estado" value="cancelada">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Cancelar venta</button>
+                </form>
+            </div>
+            <p class="u-color-7f8c8d u-font-size-0_85rem u-margin-top-0_5rem">
+                Cancelar devuelve las {{ venta.cantidad }} unidades al stock. Se pedirá confirmación: ninguna de las dos acciones se puede deshacer.
+            </p>
+        {% endif %}
+
+        <hr class="u-margin-1_5rem-0 u-border-none u-border-top-1px-solid-ecf0f1">
 
         {# Tabla de datos de la venta #}
-        <table class="table" style="margin-top:0;">
+        <table class="table u-margin-top-0">
             <tbody>
                 <tr>
                     <td><strong>Cliente</strong></td>
-                    <td>{{ venta.cliente.username }} ({{ venta.cliente.email }})</td>
+                    <td>{% if venta.cliente %}{{ venta.cliente.username }}{% if venta.cliente.email %} ({{ venta.cliente.email }}){% endif %}{% else %}<em>Cliente eliminado</em>{% endif %}</td>
                 </tr>
                 <tr>
                     <td><strong>Producto</strong></td>
@@ -40,7 +55,7 @@
                             {{ venta.producto.nombre }}
                         </a>
                         <br>
-                        <small style="color:#7f8c8d;">Ref: {{ venta.producto.numero_referencia }}</small>
+                        <small class="u-color-7f8c8d">Ref: {{ venta.producto.numero_referencia }}</small>
                     </td>
                 </tr>
                 <tr>
@@ -49,7 +64,7 @@
                 </tr>
                 <tr>
                     <td><strong>Precio unitario</strong></td>
-                    <td>{{ venta.precio_unitario }} €</td>
+                    <td>{{ venta.precio_unitario|floatformat:2 }} €</td>
                 </tr>
                 {% if venta.descuento_aplicado > 0 %}
                     <tr>
@@ -59,25 +74,25 @@
                 {% endif %}
                 <tr>
                     <td><strong>Total bruto</strong></td>
-                    <td><strong>{{ venta.total_bruto }} €</strong></td>
+                    <td><strong>{{ venta.total_bruto|floatformat:2 }} €</strong></td>
                 </tr>
                 {% if venta.descuento_aplicado > 0 %}
                     <tr>
                         <td><strong>Descuento</strong></td>
-                        <td>-{{ venta.total_descuento }} €</td>
+                        <td>-{{ venta.total_descuento|floatformat:2 }} €</td>
                     </tr>
                     <tr>
                         <td><strong>Total neto</strong></td>
-                        <td><strong>{{ venta.total_neto }} €</strong></td>
+                        <td><strong>{{ venta.total_neto|floatformat:2 }} €</strong></td>
                     </tr>
                 {% endif %}
                 <tr>
-                    <td><strong>IVA ({{ venta.producto.proveedor.iva }}%)</strong></td>
-                    <td>{{ venta.total_con_iva|sub:venta.total_neto }} €</td>
+                    <td><strong>IVA ({{ venta.iva_aplicado|floatformat:2 }} %)</strong></td>
+                    <td>{{ venta.importe_iva|floatformat:2 }} €</td>
                 </tr>
                 <tr>
-                    <td><strong><span style="font-size:1.2rem;">Total con IVA</span></strong></td>
-                    <td><strong style="color:#27ae60; font-size:1.2rem;">{{ venta.total_con_iva }} €</strong></td>
+                    <td><strong><span class="u-font-size-1_2rem">Total con IVA</span></strong></td>
+                    <td><strong class="u-color-27ae60 u-font-size-1_2rem">{{ venta.total_con_iva|floatformat:2 }} €</strong></td>
                 </tr>
             </tbody>
         </table>
