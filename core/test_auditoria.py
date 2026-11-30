@@ -2129,3 +2129,21 @@ class TestFaviconLocal(TestCase):
         from django.templatetags.static import static
         response = self.client.get('/favicon.ico')
         self.assertRedirects(response, static('core/img/favicon.svg'), status_code=301, fetch_redirect_response=False)
+
+
+# ===========================================================================
+# PR-11 — Limpieza y documentación
+# ===========================================================================
+
+RAIZ = Path(__file__).resolve().parent.parent
+
+
+class TestB05SinCodigoMuertoPeligroso(SimpleTestCase):
+    """B-05: core/database.py importaba un modelo inexistente (Profile) y creaba
+    un superusuario admin/admin. Nadie lo usaba."""
+
+    def test_database_py_eliminado(self):
+        self.assertFalse((RAIZ / 'core' / 'database.py').exists())
+        with self.assertRaises(ImportError):
+            importlib.import_module('core.database')
+
