@@ -134,3 +134,35 @@ class TestA04ConfiguracionDesdeEntorno(_SettingsDesdeEntornoMixin, SimpleTestCas
     def test_los_tests_arrancan_sin_env(self):
         s = self.cargar_settings({}, argv=('manage.py', 'test'))
         self.assertTrue(s.SECRET_KEY)
+
+
+class TestS03CookiesYHttpsEnProduccion(_SettingsDesdeEntornoMixin, SimpleTestCase):
+    """S-03: en producción (DEBUG=False) cookies seguras, HTTPS y HSTS; sesión corta."""
+
+    def produccion(self, **extra):
+        return self.cargar_settings({'DJANGO_SECRET_KEY': CLAVE_DE_PRUEBA, **extra})
+
+    def test_cookies_seguras_en_produccion(self):
+        s = self.produccion()
+        self.assertTrue(s.SESSION_COOKIE_SECURE)
+        self.assertTrue(s.CSRF_COOKIE_SECURE)
+
+    def test_https_y_hsts_en_produccion(self):
+        s = self.produccion()
+        self.assertTrue(s.SECURE_SSL_REDIRECT)
+        self.assertGreater(s.SECURE_HSTS_SECONDS, 0)
+
+    def test_en_desarrollo_no_se_fuerza_https(self):
+        s = self.produccion(DJANGO_DEBUG='True')
+        self.assertFalse(s.SESSION_COOKIE_SECURE)
+        self.assertFalse(s.SECURE_SSL_REDIRECT)
+        self.assertEqual(s.SECURE_HSTS_SECONDS, 0)
+
+    def test_https_desactivable_explicitamente(self):
+        s = self.produccion(DJANGO_HTTPS='False')
+        self.assertFalse(s.SECURE_SSL_REDIRECT)
+        self.assertFalse(s.CSRF_COOKIE_SECURE)
+
+    def test_sesion_caduca_en_8_horas(self):
+        s = self.produccion()
+        self.assertEqual(s.SESSION_COOKIE_AGE, 8 * 60 * 60)

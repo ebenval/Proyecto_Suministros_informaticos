@@ -62,6 +62,23 @@ DEBUG = _env_bool('DJANGO_DEBUG', False)
 
 ALLOWED_HOSTS = _env_list('DJANGO_ALLOWED_HOSTS', ['localhost', '127.0.0.1'])
 
+# ---------------------------------------------------------------------------
+# HTTPS, cookies y sesión (S-03). En producción (DEBUG=False) se asume HTTPS;
+# se puede desactivar con DJANGO_HTTPS=False (p. ej. pruebas locales sin TLS).
+# En los tests no se fuerza: el test client habla HTTP y recibiría 301.
+# ---------------------------------------------------------------------------
+HTTPS = _env_bool('DJANGO_HTTPS', not DEBUG and not TESTING)
+
+SESSION_COOKIE_SECURE = HTTPS
+CSRF_COOKIE_SECURE = HTTPS
+SECURE_SSL_REDIRECT = HTTPS
+# HSTS conservador (1 h). Subirlo solo cuando todo el dominio sirva HTTPS.
+SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '3600')) if HTTPS else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool('DJANGO_HSTS_INCLUDE_SUBDOMAINS', False)
+SECURE_HSTS_PRELOAD = _env_bool('DJANGO_HSTS_PRELOAD', False)
+
+SESSION_COOKIE_AGE = 8 * 60 * 60  # 8 horas (por defecto Django usa 14 días)
+
 
 # Application definition
 
