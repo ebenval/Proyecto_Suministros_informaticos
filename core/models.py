@@ -24,6 +24,8 @@ class TimeStampedModel(models.Model):
 class UserRole(models.Model):
     """
     Define roles de usuario en la aplicación.
+
+    Se crea automáticamente al crear el User (señal en core/signals.py, M-07).
     """
     ROLES_CHOICES = [
         ('admin', 'Administrador'),

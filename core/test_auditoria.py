@@ -267,7 +267,8 @@ class TestA03SoloClientesCompran(_CompraMixin, TestCase):
         super().setUp()
         crear_usuario('compra_admin', 'admin', self.PASSWORD)
         crear_usuario('compra_vendedor', 'vendedor', self.PASSWORD)
-        User.objects.create_user('compra_sin_rol', password=self.PASSWORD)
+        sin_rol = User.objects.create_user('compra_sin_rol', password=self.PASSWORD)
+        UserRole.objects.filter(user=sin_rol).delete()  # la señal de M-07 se lo habría creado
 
     def test_cliente_ve_el_formulario(self):
         self.client.login(username='comprador', password=self.PASSWORD)
@@ -589,3 +590,61 @@ class TestM01MatrizDePermisos(TestCase):
                 response = self.client.get(self.url(nombre))
                 self.assertEqual(response.status_code, 302)
                 self.assertTrue(response.url.startswith(reverse('login')), response.url)
+
+
+class TestM07RolAutomatico(TestCase):
+    """M-07: los usuarios creados fuera del registro (createsuperuser, admin
+    de Django, shell) no tenían UserRole y recibían un trato incoherente."""
+
+    def rol(self, username):
+        return UserRole.objects.get(user__username=username).role
+
+    def test_usuario_nuevo_es_cliente(self):
+        User.objects.create_user('nuevo')
+        self.assertEqual(self.rol('nuevo'), 'cliente')
+
+    def test_superusuario_nuevo_es_admin(self):
+        User.objects.create_superuser('jefe', 'jefe@ejemplo.com', 'x')
+        self.assertEqual(self.rol('jefe'), 'admin')
+
+    def test_createsuperuser(self):
+        call_command('createsuperuser', interactive=False, username='jefa',
+                     email='jefa@ejemplo.com', stdout=io.StringIO())
+        self.assertEqual(self.rol('jefa'), 'admin')
+
+    def test_guardar_un_usuario_existente_no_cambia_su_rol(self):
+        user = crear_usuario('vend', 'vendedor')
+        user.first_name = 'Otro'
+        user.is_superuser = True
+        user.save()
+        self.assertEqual(self.rol('vend'), 'vendedor')
+        self.assertEqual(UserRole.objects.filter(user=user).count(), 1)
+
+    def test_registro_crea_un_unico_rol_cliente(self):
+        response = self.client.post(reverse('register'), {
+            'username': 'registrado', 'email': 'registrado@ejemplo.com',
+            'first_name': 'Reg', 'last_name': 'Istrado',
+            'password1': 'Clave-Larga-2026', 'password2': 'Clave-Larga-2026',
+        })
+        self.assertRedirects(response, reverse('login'), fetch_redirect_response=False)
+        self.assertEqual(self.rol('registrado'), 'cliente')
+
+    def test_migracion_de_datos_asigna_rol_a_usuarios_existentes(self):
+        from django.apps import apps as registro
+        migracion = importlib.import_module('core.migrations.0003_asignar_roles_a_usuarios_sin_rol')
+        User.objects.create_user('antiguo')
+        User.objects.create_superuser('antiguo_admin', 'a@ejemplo.com', 'x')
+        crear_usuario('antiguo_vend', 'vendedor')
+        UserRole.objects.filter(user__username__in=['antiguo', 'antiguo_admin']).delete()
+
+        migracion.asignar_roles(registro, None)
+
+        self.assertEqual(self.rol('antiguo'), 'cliente')
+        self.assertEqual(self.rol('antiguo_admin'), 'admin')
+        self.assertEqual(self.rol('antiguo_vend'), 'vendedor')  # no se toca
+
+    def test_limpiar_no_quita_el_rol_a_superusuarios_ajenos_a_la_demo(self):
+        jefe = User.objects.create_superuser('jefe', 'jefe@ejemplo.com', 'x')
+        poblar('--limpiar')
+        self.assertTrue(User.objects.filter(pk=jefe.pk).exists())
+        self.assertEqual(self.rol('jefe'), 'admin')

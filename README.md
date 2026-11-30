@@ -336,6 +336,7 @@ django_prueba/
 │   ├── views.py            # Lógica de vistas
 │   ├── forms.py            # Formularios con validación
 │   ├── auth.py             # Decorador requiere_rol
+│   ├── signals.py          # Señal post_save: rol automático al crear usuarios
 │   ├── admin.py            # Panel administrativo
 │   ├── tests.py            # 38 tests automatizados
 │   ├── management/

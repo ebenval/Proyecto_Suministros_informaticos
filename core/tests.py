@@ -20,7 +20,8 @@ def crear_usuario(username='testuser', rol='cliente', password='pass1234Test'):
     Función auxiliar reutilizada en múltiples clases de tests.
     """
     user = User.objects.create_user(username=username, password=password)
-    UserRole.objects.create(user=user, role=rol)
+    # El rol 'cliente' ya lo crea la señal post_save (M-07); aquí se fija el pedido.
+    user.role, _ = UserRole.objects.update_or_create(user=user, defaults={'role': rol})
     return user
 
 

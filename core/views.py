@@ -58,8 +58,7 @@ def register_view(request):
     if request.method == 'POST':
         form = RegisterForm(request.POST)
         if form.is_valid():
-            user = form.save()
-            UserRole.objects.create(user=user, role='cliente')
+            form.save()  # la señal post_save le asigna el rol 'cliente' (M-07)
             messages.success(request, 'Cuenta creada exitosamente. Inicia sesión.')
             return redirect('login')
         else:

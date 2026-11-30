@@ -102,8 +102,8 @@ class Command(BaseCommand):
         Venta.objects.all().delete()
         Producto.objects.all().delete()
         Proveedor.objects.all().delete()
-        UserRole.objects.all().delete()
-        # Eliminamos usuarios excepto el superusuario (is_superuser=True)
+        # Eliminamos usuarios excepto los superusuarios. Sus UserRole se borran
+        # en cascada; los de los superusuarios se conservan (M-07).
         User.objects.filter(is_superuser=False).delete()
 
         self.stdout.write(self.style.WARNING('   Datos eliminados.\n'))

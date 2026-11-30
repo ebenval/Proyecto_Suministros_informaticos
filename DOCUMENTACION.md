@@ -52,6 +52,7 @@ django_prueba/
 │   ├── forms.py                        # Formularios Django
 │   ├── admin.py                        # Panel administrativo
 │   ├── auth.py                         # Decorador requiere_rol y utilidades
+│   ├── signals.py                      # Señal post_save: rol automático al crear usuarios
 │   ├── tests.py                        # 38 tests automatizados
 │   ├── management/
 │   │   └── commands/
@@ -179,7 +180,7 @@ Igual que Venta pero orientado a compras a proveedores. Incluye `fecha_recepcion
 ### 1. Autenticación y Control de Acceso
 
 - Login con `AuthenticationForm` personalizado
-- Registro con asignación automática de rol `cliente`
+- Asignación automática de rol: la señal `post_save` de `core/signals.py` crea el `UserRole` de **todo usuario nuevo**, venga del registro, de `createsuperuser`, del admin de Django o del shell: `admin` si es superusuario y `cliente` en otro caso. Solo actúa al crear el usuario (editarlo después no cambia su rol). La migración `0003` asignó rol a los usuarios que ya existían sin él. Para hacer a alguien vendedor o admin, cambia su rol en `/admin/` → *User roles*
 - Logout con limpieza de sesión
 - `@login_required` en todas las vistas protegidas
 - Decorador `requiere_rol(*roles)` en `auth.py` — aplicado en todas las vistas que dependen del rol (todas salvo login, registro, logout e inicio). Si el rol no está permitido, o el usuario no tiene rol, redirige al dashboard con el aviso *"No tienes permisos para acceder a esta sección."*
@@ -267,6 +268,7 @@ Cuando el stock cae al 90% del mínimo definido, el producto se marca visualment
 - **Panel de Django (`/admin/`)**: depende de `is_staff`/`is_superuser`, no del rol de la aplicación.
 - **Denegado** = redirección al dashboard con el aviso de falta de permisos. Sin sesión, cualquier URL protegida redirige al login.
 - La matriz completa rol × URL está cubierta por `TestM01MatrizDePermisos` en `core/test_auditoria.py`.
+- **Usuario sin rol** (solo es posible si se borra su `UserRole` a mano): puede entrar al dashboard, que le indica que contacte con un administrador; cualquier otra sección le redirige al dashboard con el aviso de falta de permisos.
 
 ---
 
