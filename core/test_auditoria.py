@@ -348,3 +348,45 @@ class TestA01DetalleVenta(TestCase):
     def test_lista_enlaza_al_detalle(self):
         self.client.login(username='duenio', password=self.PASSWORD)
         self.assertContains(self.client.get(reverse('lista_ventas')), f'href="{self.url}"')
+
+
+# ===========================================================================
+# PR-4 — Datos de demo (poblar_bd)
+# ===========================================================================
+
+import io
+
+from django.core.management import call_command
+
+from core.models import UserRole
+
+
+def poblar(*args):
+    call_command('poblar_bd', *args, stdout=io.StringIO())
+
+
+class TestA06PoblarBdConservaRoles(TestCase):
+    """A-06: tras `poblar_bd --limpiar` el superusuario admin se quedaba sin rol."""
+
+    def rol(self, username):
+        return UserRole.objects.get(user__username=username).role
+
+    def test_limpiar_conserva_el_rol_del_admin(self):
+        poblar()
+        poblar()
+        poblar('--limpiar')
+        self.assertEqual(self.rol('admin'), 'admin')
+        self.assertEqual(self.rol('vendedor1'), 'vendedor')
+        self.assertEqual(self.rol('cliente1'), 'cliente')
+
+    def test_usuario_demo_existente_sin_rol_lo_recupera(self):
+        poblar()
+        UserRole.objects.filter(user__username='admin').delete()
+        poblar()
+        self.assertEqual(self.rol('admin'), 'admin')
+
+    def test_es_idempotente(self):
+        poblar()
+        conteo = (User.objects.count(), Producto.objects.count(), UserRole.objects.count())
+        poblar()
+        self.assertEqual((User.objects.count(), Producto.objects.count(), UserRole.objects.count()), conteo)

@@ -183,18 +183,20 @@ class Command(BaseCommand):
                 defaults={**datos, 'is_staff': is_staff, 'is_superuser': is_superuser}
             )
 
+            # A-06: el rol se asegura SIEMPRE, también para usuarios que ya
+            # existían. `--limpiar` borra los UserRole pero conserva el
+            # superusuario, que con get_or_create se quedaba sin rol.
+            UserRole.objects.update_or_create(user=usuario, defaults={'role': rol})
+
             if creado:
                 # set_password() hashea la contraseña correctamente.
                 # Nunca almacenes contraseñas en texto plano.
                 usuario.set_password(password)
                 usuario.save()
-
-                # Creamos el rol asociado
-                UserRole.objects.get_or_create(user=usuario, defaults={'role': rol})
                 usuarios_creados.append(usuario)
                 self.stdout.write(f'   + {usuario.username} ({rol})')
             else:
-                self.stdout.write(f'   · {usuario.username} ya existía, omitido.')
+                self.stdout.write(f'   · {usuario.username} ya existía (rol {rol} asegurado).')
 
         return usuarios_creados
 
