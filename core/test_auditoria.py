@@ -69,3 +69,68 @@ class TestC01MediaNoExponeElProyecto(_UrlsConDebugMixin, SimpleTestCase):
             response = self._get_con_debug('/media/prueba.txt', media_root=tmp)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(b''.join(response.streaming_content), b'ok')
+
+
+class _SettingsDesdeEntornoMixin:
+    """
+    Ejecuta mysite/settings.py como un módulo aparte con un entorno y un
+    sys.argv controlados. No afecta a django.conf.settings (ya cargado).
+    El .env real nunca se lee: se parchea dotenv.load_dotenv.
+    """
+
+    SETTINGS_PATH = Path(__file__).resolve().parent.parent / 'mysite' / 'settings.py'
+
+    def cargar_settings(self, env, argv=('manage.py', 'runserver')):
+        import importlib.util
+        import sys
+        from unittest import mock
+
+        spec = importlib.util.spec_from_file_location('settings_bajo_prueba', self.SETTINGS_PATH)
+        modulo = importlib.util.module_from_spec(spec)
+        with mock.patch.dict('os.environ', env, clear=True), \
+                mock.patch.object(sys, 'argv', list(argv)), \
+                mock.patch('dotenv.load_dotenv', return_value=False):
+            spec.loader.exec_module(modulo)
+        return modulo
+
+
+CLAVE_DE_PRUEBA = 'k' * 60
+
+
+class TestA04ConfiguracionDesdeEntorno(_SettingsDesdeEntornoMixin, SimpleTestCase):
+    """A-04: SECRET_KEY, DEBUG y ALLOWED_HOSTS no deben estar en el código."""
+
+    def test_la_clave_antigua_no_esta_en_el_codigo(self):
+        self.assertNotIn('django-insecure-y+&qd3fn84', self.SETTINGS_PATH.read_text(encoding='utf-8'))
+
+    def test_secret_key_se_lee_del_entorno(self):
+        s = self.cargar_settings({'DJANGO_SECRET_KEY': CLAVE_DE_PRUEBA})
+        self.assertEqual(s.SECRET_KEY, CLAVE_DE_PRUEBA)
+
+    def test_sin_secret_key_fuera_de_tests_no_arranca(self):
+        from django.core.exceptions import ImproperlyConfigured
+        with self.assertRaises(ImproperlyConfigured):
+            self.cargar_settings({})
+
+    def test_debug_desactivado_por_defecto(self):
+        s = self.cargar_settings({'DJANGO_SECRET_KEY': CLAVE_DE_PRUEBA})
+        self.assertFalse(s.DEBUG)
+
+    def test_debug_se_activa_desde_el_entorno(self):
+        s = self.cargar_settings({'DJANGO_SECRET_KEY': CLAVE_DE_PRUEBA, 'DJANGO_DEBUG': 'True'})
+        self.assertTrue(s.DEBUG)
+
+    def test_allowed_hosts_desde_el_entorno(self):
+        s = self.cargar_settings({
+            'DJANGO_SECRET_KEY': CLAVE_DE_PRUEBA,
+            'DJANGO_ALLOWED_HOSTS': 'ejemplo.com, www.ejemplo.com',
+        })
+        self.assertEqual(s.ALLOWED_HOSTS, ['ejemplo.com', 'www.ejemplo.com'])
+
+    def test_allowed_hosts_por_defecto_solo_local(self):
+        s = self.cargar_settings({'DJANGO_SECRET_KEY': CLAVE_DE_PRUEBA})
+        self.assertEqual(s.ALLOWED_HOSTS, ['localhost', '127.0.0.1'])
+
+    def test_los_tests_arrancan_sin_env(self):
+        s = self.cargar_settings({}, argv=('manage.py', 'test'))
+        self.assertTrue(s.SECRET_KEY)

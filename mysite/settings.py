@@ -10,23 +10,57 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 import sys
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# True cuando se ejecuta `manage.py test` (también bajo `coverage run`).
+TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-y+&qd3fn84$_)l(a$*aqb5d@vx2!!&5a5^_#-^a_xu!#iidxd%'
+# ---------------------------------------------------------------------------
+# Configuración sensible: se lee del entorno o del fichero .env (A-04).
+# Ver .env.example. Los tests nunca leen .env para ser reproducibles.
+# ---------------------------------------------------------------------------
+if not TESTING:
+    load_dotenv(BASE_DIR / '.env')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
 
-ALLOWED_HOSTS = []
+def _env_bool(nombre, por_defecto=False):
+    valor = os.environ.get(nombre)
+    if valor is None:
+        return por_defecto
+    return valor.strip().lower() in ('1', 'true', 'yes', 'si', 'sí', 'on')
+
+
+def _env_list(nombre, por_defecto):
+    valor = os.environ.get(nombre)
+    if valor is None:
+        return list(por_defecto)
+    return [item.strip() for item in valor.split(',') if item.strip()]
+
+
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '')
+if not SECRET_KEY:
+    if TESTING:
+        SECRET_KEY = 'clave-solo-para-tests-no-usar-en-ningun-otro-entorno-0123456789'
+    else:
+        raise ImproperlyConfigured(
+            'Falta DJANGO_SECRET_KEY. Copia .env.example a .env y genera una clave con:\n'
+            '  python -c "from django.core.management.utils import '
+            'get_random_secret_key as g; print(g())"'
+        )
+
+# Seguro por defecto: DEBUG solo se activa de forma explícita (DJANGO_DEBUG=True).
+DEBUG = _env_bool('DJANGO_DEBUG', False)
+
+ALLOWED_HOSTS = _env_list('DJANGO_ALLOWED_HOSTS', ['localhost', '127.0.0.1'])
 
 
 # Application definition
@@ -103,7 +137,6 @@ AUTH_PASSWORD_VALIDATORS = [
 # Durante `manage.py test` se usa un hasher rápido: PBKDF2 hace que cada
 # create_user()/login() tarde ~0,5 s y la suite pasaba de 2 s a ~100 s.
 # NUNCA usar MD5 fuera de los tests.
-TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
 if TESTING:
     PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
 
