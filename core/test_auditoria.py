@@ -1664,3 +1664,52 @@ class TestB02DatosDeLaGraficaConJsonScript(TestCase):
             html = self.client.get(reverse('reportes')).content.decode()
         self.assertNotIn("<script>alert('xss')</script>", html)
         self.assertEqual(datos_grafica_html(html)['etiquetas'], etiquetas)
+
+
+class TestB10CatalogoInterfaz(TestCase):
+    """B-10: botón 'Ver Detalles' duplicado, filtro sin 'Otros', casilla de stock
+    bajo que no se conservaba, precio en $ e imagen de un servicio externo."""
+
+    def setUp(self):
+        proveedor = crear_proveedor()
+        self.producto = crear_producto(proveedor, referencia='CAT-1')
+        self.otros = crear_producto(proveedor, referencia='CAT-OTROS')
+        Producto.objects.filter(pk=self.otros.pk).update(categoria='otros')
+        self.client.force_login(crear_usuario('b10_cli', 'cliente'))
+
+    def catalogo(self, **params):
+        return self.client.get(reverse('lista_productos'), params)
+
+    def test_un_solo_boton_de_detalle_por_producto(self):
+        response = self.catalogo()
+        self.assertContains(response, 'Ver Detalles', count=2)  # 2 productos
+
+    def test_el_filtro_ofrece_todas_las_categorias(self):
+        html = self.catalogo().content.decode()
+        for valor, texto in Producto.CATEGORIAS:
+            with self.subTest(categoria=valor):
+                self.assertRegex(html, rf'<option value="{valor}"\s*>{re.escape(texto)}</option>')
+
+    def test_filtrar_por_otros(self):
+        response = self.catalogo(categoria='otros')
+        self.assertEqual([p.numero_referencia for p in response.context['productos']], ['CAT-OTROS'])
+        self.assertRegex(response.content.decode(), r'<option value="otros"\s+selected>Otros</option>')
+
+    def test_la_casilla_de_stock_bajo_conserva_su_estado(self):
+        self.assertRegex(self.catalogo(bajo_stock='on').content.decode(),
+                         r'<input type="checkbox" name="bajo_stock"\s+checked>')
+        self.assertNotRegex(self.catalogo().content.decode(),
+                            r'<input type="checkbox" name="bajo_stock"\s+checked>')
+
+    def test_precio_en_euros(self):
+        html = self.catalogo().content.decode()
+        self.assertIn(f'<p class="precio">{number_format(Decimal("80.00"), 2)} €</p>', html)
+        self.assertNotIn('$', re.search(r'<div class="productos-grid">.*', html, re.S).group(0))
+
+    def test_imagen_por_defecto_local(self):
+        from django.contrib.staticfiles import finders
+        from django.templatetags.static import static
+        html = self.catalogo().content.decode()
+        self.assertNotIn('placeholder.com', html)
+        self.assertIn(f'<img src="{static("core/img/sin-imagen.svg")}" alt="Sin imagen">', html)
+        self.assertIsNotNone(finders.find('core/img/sin-imagen.svg'))

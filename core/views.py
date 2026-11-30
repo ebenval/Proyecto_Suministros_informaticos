@@ -144,6 +144,8 @@ def lista_productos(request):
         'productos': productos,
         'busqueda': busqueda,
         'categoria': categoria,
+        'categorias': Producto.CATEGORIAS,         # B-10: todas, incluida 'otros'
+        'bajo_stock': bool(mostrar_bajo_stock),    # B-10: la casilla conserva su estado
     }
     return render(request, 'core/productos/lista.html', context)
 
