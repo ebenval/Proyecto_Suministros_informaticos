@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 import os
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -89,6 +90,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'axes',  # S-01: límite de intentos de login
     'core',
 ]
 
@@ -100,6 +102,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # S-01: debe ir el último; convierte el bloqueo en la respuesta 429.
+    'axes.middleware.AxesMiddleware',
 ]
 
 ROOT_URLCONF = 'mysite.urls'
@@ -150,6 +154,27 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
+
+# ---------------------------------------------------------------------------
+# Límite de intentos de login con django-axes (S-01). Cubre /login/ y
+# /admin/login/: tras 5 fallos seguidos del mismo usuario desde la misma IP,
+# ese usuario queda bloqueado 15 min en esa IP (respuesta 429), aunque
+# después acierte la contraseña. Un acierto antes del 5.º fallo reinicia el
+# contador. Desbloqueo manual: `python manage.py axes_reset` (ver README).
+# En los tests está desactivado: Client.login() no pasa `request` y los
+# intentos acumulados harían frágiles los tests; los tests de S-01 lo
+# activan con override_settings(AXES_ENABLED=True).
+# ---------------------------------------------------------------------------
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+AXES_ENABLED = _env_bool('DJANGO_AXES_ENABLED', not TESTING)
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
+AXES_RESET_ON_SUCCESS = True
+AXES_LOCKOUT_TEMPLATE = 'core/bloqueado.html'
 
 # Durante `manage.py test` se usa un hasher rápido: PBKDF2 hace que cada
 # create_user()/login() tarde ~0,5 s y la suite pasaba de 2 s a ~100 s.

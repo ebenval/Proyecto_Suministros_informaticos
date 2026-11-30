@@ -695,3 +695,113 @@ class TestB09DashboardPorRol(TestCase):
         self.assertNotContains(response, 'Tus Compras Recientes')
         for nombre in ('lista_productos', 'lista_ventas', 'lista_proveedores'):
             self.assertNotContains(response, reverse(nombre))
+
+
+import contextlib
+import datetime as _dt
+
+
+@override_settings(AXES_ENABLED=True)
+class TestS01BloqueoPorIntentosFallidos(TestCase):
+    """
+    S-01: sin límite de intentos se podían probar contraseñas sin fin.
+    django-axes: 5 fallos (mismo usuario + misma IP) → bloqueo de 15 min.
+    En el resto de la suite axes está desactivado (AXES_ENABLED=False en
+    tests) y cada test parte de cero (los intentos viven en la BD del test).
+    """
+
+    PASSWORD = 'Correcta-Larga-2026'
+
+    def setUp(self):
+        crear_usuario('victima', 'cliente', self.PASSWORD)
+        crear_usuario('vecino', 'cliente', self.PASSWORD)
+        User.objects.create_superuser('jefe', 'jefe@ejemplo.com', self.PASSWORD)
+
+    def intentar(self, username, password, url='login'):
+        return self.client.post(reverse(url), {'username': username, 'password': password})
+
+    def fallar(self, veces, username='victima', url='login'):
+        for _ in range(veces):
+            self.intentar(username, 'incorrecta', url)
+
+    def autenticado(self):
+        return '_auth_user_id' in self.client.session
+
+    @contextlib.contextmanager
+    def dentro_de(self, minutos):
+        from django.utils import timezone
+        futuro = timezone.now() + _dt.timedelta(minutes=minutos)
+        with mock.patch('django.utils.timezone.now', return_value=futuro), \
+                mock.patch('axes.attempts.now', return_value=futuro), \
+                mock.patch('axes.handlers.proxy.now', return_value=futuro):
+            yield
+
+    def test_cuatro_fallos_no_bloquean(self):
+        self.fallar(4)
+        response = self.intentar('victima', self.PASSWORD)
+        self.assertRedirects(response, reverse('dashboard'), fetch_redirect_response=False)
+
+    def test_cinco_fallos_bloquean_aunque_la_contrasena_sea_correcta(self):
+        self.fallar(5)
+        response = self.intentar('victima', self.PASSWORD)
+        self.assertEqual(response.status_code, 429)
+        self.assertContains(response, 'Demasiados intentos fallidos', status_code=429)
+        self.assertFalse(self.autenticado())
+
+    def test_el_bloqueo_es_por_usuario_e_ip(self):
+        self.fallar(5)
+        response = self.intentar('vecino', self.PASSWORD)
+        self.assertRedirects(response, reverse('dashboard'), fetch_redirect_response=False)
+
+    def test_sigue_bloqueado_a_los_14_minutos(self):
+        self.fallar(5)
+        with self.dentro_de(14):
+            self.assertEqual(self.intentar('victima', self.PASSWORD).status_code, 429)
+
+    def test_se_desbloquea_pasados_15_minutos(self):
+        self.fallar(5)
+        with self.dentro_de(16):
+            response = self.intentar('victima', self.PASSWORD)
+        self.assertRedirects(response, reverse('dashboard'), fetch_redirect_response=False)
+        self.assertTrue(self.autenticado())
+
+    def test_un_acierto_reinicia_el_contador(self):
+        self.fallar(4)
+        self.intentar('victima', self.PASSWORD)
+        self.client.logout()
+        self.fallar(4)
+        response = self.intentar('victima', self.PASSWORD)
+        self.assertRedirects(response, reverse('dashboard'), fetch_redirect_response=False)
+
+    def test_admin_login_tambien_se_bloquea(self):
+        self.fallar(5, username='jefe', url='admin:login')
+        response = self.intentar('jefe', self.PASSWORD, url='admin:login')
+        self.assertEqual(response.status_code, 429)
+        self.assertFalse(self.autenticado())
+
+    def test_axes_reset_desbloquea(self):
+        self.fallar(5)
+        call_command('axes_reset', stdout=io.StringIO())
+        response = self.intentar('victima', self.PASSWORD)
+        self.assertRedirects(response, reverse('dashboard'), fetch_redirect_response=False)
+
+
+class TestS01ConfiguracionAxes(_SettingsDesdeEntornoMixin, SimpleTestCase):
+    """S-01: axes activo fuera de los tests con 5 intentos y 15 minutos."""
+
+    def test_activo_fuera_de_los_tests(self):
+        s = self.cargar_settings({'DJANGO_SECRET_KEY': CLAVE_DE_PRUEBA})
+        self.assertTrue(s.AXES_ENABLED)
+        self.assertEqual(s.AXES_FAILURE_LIMIT, 5)
+        self.assertEqual(s.AXES_COOLOFF_TIME, _dt.timedelta(minutes=15))
+        self.assertIn('axes', s.INSTALLED_APPS)
+        self.assertEqual(s.MIDDLEWARE[-1], 'axes.middleware.AxesMiddleware')
+        self.assertEqual(s.AUTHENTICATION_BACKENDS[0], 'axes.backends.AxesStandaloneBackend')
+
+    def test_desactivado_en_los_tests(self):
+        s = self.cargar_settings({}, argv=('manage.py', 'test'))
+        self.assertFalse(s.AXES_ENABLED)
+
+    def test_version_fijada_en_requirements(self):
+        requisitos = (settings.BASE_DIR / 'requirements.txt').read_text(encoding='utf-8').split()
+        self.assertTrue(any(r.lower().startswith('django-axes==') for r in requisitos), requisitos)

@@ -37,6 +37,7 @@ Funcionalidades principales:
 | Chart.js | 4.4.0 | Gráficas interactivas en frontend |
 | Pillow | 10.0+ | Procesamiento de imágenes de productos |
 | python-dotenv | — | Variables de entorno |
+| django-axes | 9.1.0 | Bloqueo tras intentos de login fallidos |
 | HTML5 / CSS3 | — | Frontend responsive |
 | JavaScript | ES6+ | Interactividad en templates |
 
@@ -182,6 +183,7 @@ Igual que Venta pero orientado a compras a proveedores. Incluye `fecha_recepcion
 - Login con `AuthenticationForm` personalizado
 - Asignación automática de rol: la señal `post_save` de `core/signals.py` crea el `UserRole` de **todo usuario nuevo**, venga del registro, de `createsuperuser`, del admin de Django o del shell: `admin` si es superusuario y `cliente` en otro caso. Solo actúa al crear el usuario (editarlo después no cambia su rol). La migración `0003` asignó rol a los usuarios que ya existían sin él. Para hacer a alguien vendedor o admin, cambia su rol en `/admin/` → *User roles*
 - Logout con limpieza de sesión
+- Límite de intentos con `django-axes` en `/login/` y `/admin/login/`: tras 5 fallos seguidos del mismo usuario desde la misma IP, ese usuario queda bloqueado 15 minutos en esa IP (HTTP 429 y la página `core/bloqueado.html`), aunque después acierte la contraseña. Un acierto antes del quinto fallo reinicia el contador. Se bloquea la combinación usuario + IP para que un atacante no pueda dejar sin acceso a otros usuarios ni a toda una oficina detrás de la misma IP. Desbloqueo: `python manage.py axes_reset` (ver README). En los tests está desactivado salvo en los de S-01
 - `@login_required` en todas las vistas protegidas
 - Decorador `requiere_rol(*roles)` en `auth.py` — aplicado en todas las vistas que dependen del rol (todas salvo login, registro, logout e inicio). Si el rol no está permitido, o el usuario no tiene rol, redirige al dashboard con el aviso *"No tienes permisos para acceder a esta sección."*
 

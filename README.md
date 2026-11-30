@@ -35,6 +35,7 @@ Aplicación web desarrollada con **Django (Python)** para la gestión integral d
 | Django | 4.2+ | Framework web (ORM, Auth, Admin, Templates) |
 | Pillow | 10.0+ | Procesamiento de imágenes de productos |
 | python-dotenv | cualquiera | Carga de variables de entorno desde .env |
+| django-axes | 9.1.0 (fijada) | Bloqueo temporal tras intentos de login fallidos |
 
 ### No requiere instalación adicional
 
@@ -286,6 +287,22 @@ Chart.js se carga desde Internet. Verifica que tienes conexión a Internet o que
 **Las imágenes de productos no se guardan**
 Verifica que existe la carpeta `media/productos/` en la raíz del proyecto. Si no existe, créala con `mkdir media\productos`.
 
+**"Demasiados intentos fallidos" al iniciar sesión (error 429)**
+Tras **5 intentos fallidos seguidos** con el mismo usuario desde el mismo equipo, ese usuario queda bloqueado **15 minutos** en ese equipo (en `/login/` y en `/admin/login/`), aunque luego escribas bien la contraseña. Otros usuarios no se ven afectados. Puedes esperar o desbloquear a mano:
+
+```powershell
+# Desbloquear a todos los usuarios e IPs
+python manage.py axes_reset
+
+# Desbloquear solo un usuario
+python manage.py axes_reset_username admin
+
+# Desbloquear solo una IP
+python manage.py axes_reset_ip 127.0.0.1
+```
+
+También puedes ver y borrar los intentos registrados en `/admin/` → *Axes* → *Access attempts*. Si acabas de actualizar el proyecto y falla con `no such table: axes_accessattempt`, ejecuta `python manage.py migrate`.
+
 **`ModuleNotFoundError: No module named 'django'`**
 El entorno virtual no está activo. Ejecuta `.\.venv\Scripts\Activate.ps1` antes de cualquier comando.
 
@@ -311,19 +328,29 @@ python manage.py test core --verbosity=2
 
 # Crear superusuario manualmente
 python manage.py createsuperuser
+
+# Desbloquear cuentas bloqueadas por intentos fallidos
+python manage.py axes_reset
 ```
 
 ---
 
-## Variables de entorno (opcional)
+## Variables de entorno (obligatorio)
 
-Crea un archivo `.env` en la raíz del proyecto para no exponer la clave secreta:
+La configuración sensible se lee de un archivo `.env` en la raíz del proyecto, que **no se versiona**. Sin `DJANGO_SECRET_KEY` la aplicación no arranca (los tests sí, con una clave propia). Copia la plantilla y genera una clave nueva:
 
+```powershell
+copy .env.example .env
+python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"
 ```
-SECRET_KEY=tu-clave-secreta-aqui
-DEBUG=True
-ALLOWED_HOSTS=localhost,127.0.0.1
-```
+
+| Variable | Por defecto | Descripción |
+|----------|-------------|-------------|
+| `DJANGO_SECRET_KEY` | — (obligatoria) | Clave secreta; pega la generada arriba |
+| `DJANGO_DEBUG` | `False` | `True` solo en desarrollo local |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Hosts permitidos, separados por comas |
+| `DJANGO_HTTPS` | `True` si `DEBUG=False` | Cookies `Secure`, redirección a HTTPS y HSTS |
+| `DJANGO_AXES_ENABLED` | `True` | Bloqueo tras 5 intentos de login fallidos (no lo desactives en producción) |
 
 ---
 

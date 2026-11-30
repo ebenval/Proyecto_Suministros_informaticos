@@ -1,3 +1,4 @@
 Django>=4.2
 python-dotenv
 Pillow>=10.0
+django-axes==9.1.0
